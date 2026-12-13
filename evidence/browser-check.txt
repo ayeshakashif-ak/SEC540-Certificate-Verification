@@ -1,0 +1,16 @@
+  ➜  Local:   http://127.0.0.1:5173/
+Leave this terminal open. Press Ctrl+C to stop the lab and clear the chain.
+deployed http://127.0.0.1:5173/?registry=0x5FbDB2315678afecb367f032d93F642f64180aa3&issuer=0xF2FD107b7e0Dc2f6c2042deD47c739B3C442e630
+Issued 0xf9ee14138e72efd6cf06e49aea7cc68d2390a3212b5e47455f940bba69dad6a0
+original Valid
+modified Mismatch
+original NotFound
+original Valid
+CLI Valid
+original Revoked
+CLI Revoked
+Explorer, ID filter, historical state and JSON export checked
+Repeat revocation blocked
+original Valid
+original Revoked
+Injected provider workflow completed using a Hardhat account

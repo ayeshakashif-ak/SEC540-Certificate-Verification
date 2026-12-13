@@ -1,0 +1,52 @@
+v24.24.0
+11.21.3
+sec540-certificate-verifier@1.0.0 /tmp/sec540final/clean
+├── @openzeppelin/contracts@5.4.0
+├── ethers@6.17.0
+├── hardhat@3.22.0
+├── solc@0.8.30
+└── vite@7.3.8
+
+
+> sec540-certificate-verifier@1.0.0 test
+> npm run compile && node --test
+
+
+> sec540-certificate-verifier@1.0.0 compile
+> node scripts/compile.js
+
+Compiled with 0.8.30+commit.73712a01.Emscripten.clang
+✔ Hash the exact PDF bytes, including trailing whitespace (4.732757ms)
+✔ Random IDs are independent of the file and syntactically checked (1.284168ms)
+✔ Typed signature recovers issuer only for the signed operation and timestamp (266.03093ms)
+✔ Synthetic PDFs differ in exactly one byte, grade A versus B (2.203803ms)
+✔ 01 • Original PDF is Valid after a different account relays issuance (595.367824ms)
+✔ 02 • Modified grade is Mismatch (28.000377ms)
+✔ 04 • Unknown ID is NotFound (4.343808ms)
+✔ 05 • Relayer cannot authorize issuance with its own signature (41.648933ms)
+✔ 06 • Newly signed replacement under an existing ID is rejected (143.703267ms)
+✔ 07 • Exact issuance replay is rejected (41.71543ms)
+✔ 03 • Revoked for matching bytes, Mismatch for a different file (76.147383ms)
+✔ 08 • A different key cannot revoke a valid record (77.790116ms)
+✔ 09a • Other contract address rejects both signatures on the same chain (117.245605ms)
+✔ 09b • Other chain rejects both signatures at the same contract address (169.555728ms)
+✔ 10 • Repeated revocation and re-issuance after revocation fail (48.403288ms)
+✔ A Certificate signature cannot serve as a Revocation signature or vice versa (44.218224ms)
+✔ Changing any signed field invalidates the signature (28.518251ms)
+✔ Invalid time, empty ID and revoking unknown IDs are rejected (38.264693ms)
+✔ OpenZeppelin rejects malformed and high-s signatures (12.177302ms)
+✔ Even a transaction from the authorized address needs a valid signature (122.774352ms)
+✔ A revocation for another record cannot be substituted (64.488445ms)
+✔ Verifier refuses a missing registry or unexpected university (38.867246ms)
+✔ Revocation time is authenticated and constrained to issuance through the current block (82.75909ms)
+✔ Storage uses Keccak-256 of the raw random ID and preserves the original record (72.731528ms)
+✔ Explorer checks receipt inclusion, parent blocks, domain, signatures and historical state (215.225724ms)
+✔ Verification is a read-only call and mines no block (73.208207ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2939.268545

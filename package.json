@@ -1,0 +1,36 @@
+{
+  "name": "sec540-certificate-verifier",
+  "version": "1.0.0",
+  "description": "SEC 540 local academic certificate registry",
+  "scripts": {
+    "compile": "node scripts/compile.js",
+    "chain": "hardhat node --network hardhatMainnet --hostname 127.0.0.1",
+    "deploy": "npm run compile && node scripts/deploy.js",
+    "dev": "vite --host 127.0.0.1 --strictPort",
+    "build": "vite build",
+    "test": "npm run compile && node --test",
+    "demo": "npm run compile && node scripts/demo.js",
+    "verify": "node scripts/verify.js",
+    "lab": "npm run compile && node scripts/lab.js",
+    "predev": "npm run compile",
+    "prebuild": "npm run compile",
+    "issuer": "node scripts/issuer.js",
+    "history": "node scripts/history.js",
+    "start": "npm run lab"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@openzeppelin/contracts": "5.4.0",
+    "ethers": "6.17.0",
+    "hardhat": "3.22.0",
+    "solc": "0.8.30",
+    "vite": "7.3.8"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0 <25"
+  }
+}
