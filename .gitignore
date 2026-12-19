@@ -16,3 +16,9 @@ secrets/
 *.pdf
 !fixtures/original.pdf
 !fixtures/modified.pdf
+SEC540-issuer-*.json
+issuer.json
+chain.json
+trusted-registries.json
+*.json.tmp
+__pycache__/

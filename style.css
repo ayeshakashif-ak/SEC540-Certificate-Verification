@@ -73,3 +73,9 @@ footer {margin:2rem 0}
  .employer form {grid-template-columns:1fr}
  #network {overflow-wrap:anywhere}
 }
+#setup>div {width:100%}
+#keys,#approval {margin-bottom:1rem}
+#create,#unlock {grid-template-columns:1fr 1fr auto;align-items:end}
+#resume a {display:block;overflow-wrap:anywhere;color:var(--teal);margin:.85rem 0}
+#command {white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#edf6f0}
+@media(max-width:940px){#create,#unlock{grid-template-columns:1fr}}

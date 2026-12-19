@@ -1,15 +1,16 @@
-import { network } from "hardhat";
+import { persistentNode } from "./chain.js";
 import { createServer } from "vite";
 
 const host = "127.0.0.1";
-const node = await network.createServer("hardhatMainnet", host, 8545);
-await node.listen();
+const node = await persistentNode();
 let app;
 try {
-  app = await createServer({ server: { host, port: 5173, strictPort: true } });
-  await app.listen();
-  app.printUrls();
-  console.log("Leave this terminal open. Press Ctrl+C to stop the lab and clear the chain.");
+  if (!process.argv.includes("--chain-only")) {
+    app = await createServer({ server: { host, port: 5173, strictPort: true } });
+    await app.listen();
+    app.printUrls();
+  }
+  console.log("Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.");
   await new Promise(resolve => {
     process.once("SIGINT", resolve);
     process.once("SIGTERM", resolve);

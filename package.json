@@ -4,7 +4,7 @@
   "description": "SEC 540 local academic certificate registry",
   "scripts": {
     "compile": "node scripts/compile.js",
-    "chain": "hardhat node --network hardhatMainnet --hostname 127.0.0.1",
+    "chain": "node scripts/lab.js --chain-only",
     "deploy": "npm run compile && node scripts/deploy.js",
     "dev": "vite --host 127.0.0.1 --strictPort",
     "build": "vite build",
@@ -16,7 +16,8 @@
     "prebuild": "npm run compile",
     "issuer": "node scripts/issuer.js",
     "history": "node scripts/history.js",
-    "start": "npm run lab"
+    "start": "npm run lab",
+    "trust": "node scripts/trust.js"
   },
   "keywords": [],
   "author": "",
@@ -31,6 +32,6 @@
   },
   "private": true,
   "engines": {
-    "node": ">=24.0.0 <25"
+    "node": ">=22.13.0 <23 || >=24.0.0 <25"
   }
 }

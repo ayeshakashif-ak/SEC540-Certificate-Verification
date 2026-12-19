@@ -52,11 +52,19 @@ export function submitIssue(registry, { record, signature }) {
 // Decode the contract enum. Only the contract determines the result.
 const statusNames = ["NotFound", "Valid", "Mismatch", "Revoked"];
 export async function verifyCertificate(registry, id, bytes) {
-  const hash = docHash(bytes);
-  const code = await registry.verify(checkId(id), hash);
+  return verifyHash(registry, id, docHash(bytes));
+}
+
+export async function verifyHash(registry, id, hash) {
+  const provider = registry.runner.provider;
+  const block = await provider.getBlock("latest");
+  const code = await registry.verify(checkId(id), hash, { blockTag: block.number });
+  if ((await provider.getBlock(block.number))?.hash !== block.hash) {
+    throw new Error("Chain changed during verification. Check again.");
+  }
   const status = statusNames[Number(code)];
   if (!status) throw new Error("Unexpected registry response.");
-  return { status, hash };
+  return { status, hash, blockNumber: block.number, blockHash: block.hash };
 }
 
 export function readRecord(registry, id, blockTag = "latest") {
@@ -89,7 +97,7 @@ export async function deployRegistry(provider, artifact, issuerAddress) {
   return { provider, registry, relayer, domain, expectedIssuer: getAddress(issuerAddress) };
 }
 
-// Verifiers receive the two trusted public addresses separately from the PDF.
+// Low-level consistency checks only. Employer clients must also consult the directory.
 export async function loadRegistry(provider, abi, address, issuer) {
   const network = await provider.getNetwork();
   if (network.chainId !== chainId) throw new Error("Expected local chain 31337.");

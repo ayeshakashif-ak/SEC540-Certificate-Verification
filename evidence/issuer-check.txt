@@ -1,17 +1,5 @@
-  ➜  Local:   http://127.0.0.1:5173/
-Leave this terminal open. Press Ctrl+C to stop the lab and clear the chain.
-University 0xFe280F98a2B95d85a5Ee4d7863033c90E621a176
-Registry 0x5FbDB2315678afecb367f032d93F642f64180aa3
-Verifier link http://127.0.0.1:5173/?registry=0x5FbDB2315678afecb367f032d93F642f64180aa3&issuer=0xFe280F98a2B95d85a5Ee4d7863033c90E621a176&view=verify
-Keep this process open to retain signing access. Commands:
-issue <PDF path> | verify <ID> <PDF path> | revoke <ID> | history | exit
-Issued 0x0ebef92bb58126576398cab37ec83be39352d87099b4313d1cd5f25e2692a183
-SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d issuedAt 1797179247
-Block 2 transaction 0x1cbde2858a16bdc3bb84355e30e1e01836d61da0ee9857cb2ba405f68d038e7a gas 75770
-Result Valid
-Result Mismatch
-Revoked 0x0ebef92bb58126576398cab37ec83be39352d87099b4313d1cd5f25e2692a183 revokedAt 1797179248
-Block 3 transaction 0x296a95bdf3613746b3f8909290fd7b6ef784d085f5e78407fbb8551eb4498ee6 gas 35646
-Result Revoked
-History matches the CLI and contract
-Independent employer CLI verified the revocation
+Local Ethereum ready at block 0 · State folder /tmp/tmpembcdiy8
+Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.
+CLI resumed, rejected incorrect password, verified at block 2 and revoked at block 3
+CLI rejected unapproved deployment. Passphrase absent from saved lab files.
+Lab refused a journal with an inconsistent block hash

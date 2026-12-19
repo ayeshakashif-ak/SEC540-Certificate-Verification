@@ -17,19 +17,45 @@
 <main class="wrap">
   <h1>Certificate registry</h1>
   <p class="intro">Check a PDF against the university’s signed record on local Ethereum.</p>
-  <section id="setup">
-    <div><h2>Start a classroom session</h2>
-    <p>A temporary issuer key stays in this tab. Reloading the page ends your signing session.</p></div>
-    <button id="start" disabled>Deploy demo registry</button>
+  <section id="setup" hidden>
+    <div><h2>University setup</h2>
+      <p id="resume"></p>
+      <p>Create a new registry with a unique passphrase. Save the encrypted backup separately. Use synthetic certificates only.</p>
+      <form id="create">
+        <label>New passphrase<input type="password" minlength="12" id="password" required autocomplete="new-password" placeholder="At least 12 characters"></label>
+        <label>Confirm passphrase<input type="password" id="repeat" required autocomplete="new-password"></label>
+        <button id="start" disabled>Deploy demo registry</button>
+      </form>
+    </div>
+  </section>
+  <section id="approval" hidden>
+    <h2>Approve your deployment</h2>
+    <p>University operator only. Check both addresses against this new deployment. In a second terminal in the project folder, run the command below. Never approve addresses supplied by a certificate holder.</p>
+    <pre id="command"></pre>
+    <button id="approved">Check approval</button>
+  </section>
+  <section id="keys" hidden>
+    <h2>University signing key</h2>
+    <p id="keyStatus" role="status"></p>
+    <form id="unlock">
+      <label>Passphrase<input type="password" id="secret" required autocomplete="current-password"></label>
+      <label>Encrypted backup, if needed<input type="file" id="backup" accept=".json"></label>
+      <button>Unlock signing</button>
+    </form>
+    <div class="tools">
+      <button id="download" class="light" hidden>Save encrypted backup</button>
+      <button id="lock" class="light" hidden>Lock signing</button>
+      <button id="external" class="light" hidden>Use connected wallet</button>
+    </div>
   </section>
   <p id="error" role="alert"></p>
   <details id="details" hidden>
     <summary>Registry details</summary>
     <dl><dt>Registry</dt><dd id="address"></dd><dt>Issuer</dt><dd id="issuer"></dd><dt>Relayer</dt><dd id="relayer"></dd></dl>
-    <p>Confirm the registry and issuer addresses with the university before relying on a result.</p>
+    <p>The local operator approved this deployment. Use the university’s trusted app and confirm both addresses independently.</p>
     <button id="copyLink" class="light">Copy verifier link</button>
   </details>
-  <div class="grid">
+  <div class="grid" hidden>
     <section>
       <div class="tag">University</div>
       <h2>Issue a certificate</h2>
@@ -44,7 +70,7 @@
     <section>
       <div class="tag">Employer</div>
       <h2>Verify a certificate</h2>
-      <p>Only the ID and the locally computed hash go to the node.</p>
+      <p>The PDF stays local. This tab rechecks the ID and hash every few seconds while open.</p>
       <form id="verify">
         <label>Certificate ID<input name="id" required placeholder="0x…" spellcheck="false" autocomplete="off"></label>
         <label>PDF to check<input type="file" name="pdf" required accept=".pdf,application/pdf"></label>

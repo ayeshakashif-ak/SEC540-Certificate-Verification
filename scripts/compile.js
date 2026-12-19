@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import solc from "solc";
 
 const sourceName = "CertRegistry.sol";
@@ -23,9 +23,11 @@ for (const diagnostic of output.errors ?? []) console.error(diagnostic.formatted
 if (output.errors?.some(({ severity }) => severity === "error")) process.exit(1);
 const contract = output.contracts[sourceName].CertRegistry;
 mkdirSync("build", { recursive: true });
-writeFileSync("build/CertRegistry.json", JSON.stringify({
+const file = "build/CertRegistry.json";
+const compiled = JSON.stringify({
   abi: contract.abi,
   bytecode: "0x" + contract.evm.bytecode.object,
   compiler: solc.version(),
-}, null, 2));
+}, null, 2);
+if (!existsSync(file) || readFileSync(file, "utf8") !== compiled) writeFileSync(file, compiled);
 console.log("Compiled with " + solc.version());

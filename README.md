@@ -6,9 +6,9 @@ A local Ethereum prototype for one university. A graduate shares the original PD
 
 ## Start here
 
-This release uses CertRegistry version 3. Deploy a new registry after upgrading. Earlier signing formats and addresses are not interchangeable.
+This release uses CertRegistry version 3. Start a new lab for this update. It cannot recover an earlier in-memory session that was already closed. Keep your original folder and exported history separately.
 
-Install Node.js 24 with npm. Extract the ZIP and open PowerShell or a terminal in the folder containing package.json. Keep the folder on a local drive. Run these commands in order.
+Use Node.js 22.13+ within the 22.x line or Node.js 24.x, with npm. Node 22.17.0 and npm 11.8.0 are sufficient. Extract the ZIP and open PowerShell or a terminal in the folder containing package.json. Keep the folder on a local drive. Run these commands in order.
 
 ```powershell
 node --version
@@ -20,17 +20,19 @@ npm run demo
 npm run lab
 ```
 
+On Windows, stop the old lab with Ctrl+C before reinstalling so the native Hardhat file is free. For a clean start, extract to a new folder. If PowerShell blocks npm.ps1, use npm.cmd.
+
 The first install needs access to the npm registry. The test suite and console demo each create an isolated Hardhat blockchain and close it afterward. Their IDs work only during that run. The last command starts a separate interactive lab. It stays running until Ctrl+C. No account import, .env file, private key entry, real ETH or browser extension is required for the lab.
 
 ## Live browser demonstration
 
-1. Open http://127.0.0.1:5173/ and click **Deploy demo registry**. Keep this tab open without reloading. The issuer key exists only in this tab's memory. Expand **Registry details** to compare the issuer and transaction relayer.
-2. Under **Issue a certificate**, choose `fixtures/original.pdf` and click **Sign and issue**. Save the generated ID. The app fills both other ID boxes for you. The issuer should give this ID to the graduate separately from the finalized PDF.
-3. Choose that same file under **Verify a certificate** and click **Verify certificate**. Read the result and SHA-256 digest. Now choose `fixtures/modified.pdf` using the same ID. The only changed byte is the grade, from A to B. Do not issue the changed file.
-4. Change the last hex digit of the ID in the verification box to another digit, keeping the length. Verify for an unknown ID. Restore the issued ID with **Copy issued ID**. You can also use **Copy verifier link** in Registry details and open it in a second tab on this machine. That tab only needs the ID and file to verify.
-5. In the original tab, confirm the issued ID under **Revoke a certificate**. Click **Sign and revoke** and accept the confirmation. Verify the original PDF again. Repeat the revocation to see the duplicate guard.
-6. Open **Blockchain explorer** below the actions. Expand the deployment, issuance and revocation rows. Compare the recovered signer with the university and the gas payer. Compare a block’s parent hash with the preceding block hash. Use **Refresh** to see activity from another client, filter by ID or transaction, then **Export JSON** for the whole registry snapshot. The filter only controls the display. Verification reads state and adds no row.
-7. Stop the lab with Ctrl+C. All local blockchain state disappears. A new run needs a fresh deployment and issuance.
+1. Open http://127.0.0.1:5173/ on the lab machine. For the first run, enter a unique passphrase of at least 12 characters twice and click **Deploy demo registry**. Click **Save encrypted backup**. Store it outside the project and keep the passphrase separately.
+2. In a second PowerShell window in the same project folder, run the full `npm run trust -- …` command displayed by your own new deployment. This is the operator’s approval. Never copy a trust command from a graduate or an untrusted website. In the original tab, click **Check approval**. Expand **Registry details** and compare the issuer and relayer addresses.
+3. Under **Issue a certificate**, choose `fixtures/original.pdf` and click **Sign and issue**. Use **Copy issued ID** and save it. Keep the finalized PDF unchanged. Give the graduate the PDF and ID separately.
+4. In **Registry details**, click **Copy verifier link** and open it in another tab. Enter the ID and select the original file. Verify it, then try `fixtures/modified.pdf` under the same ID. The single changed byte represents a grade change from A to B. Change one hex digit in the ID and check the unknown ID. Restore the original ID and PDF, then verify again.
+5. In the issuer tab, confirm the ID and click **Sign and revoke**. Return to the employer tab. The original result now shows **Revoked** at a later block. **Refresh** in the explorer also rechecks the last ID and hash. The original PDF digest stays the same.
+6. Expand the explorer rows. Compare the recovered issuer with the gas payer. Check the parent hash against the immediately preceding block. **Export JSON** saves the full public snapshot, even when the displayed list is filtered. Verification adds no block.
+7. Stop with Ctrl+C, restart with `npm run lab` in the same folder and click **Resume registry**. Unlock signing with the same passphrase. Recheck the old ID. It remains revoked. Do not deploy a new registry to resume an existing one.
 
 | Contract result | Meaning for this ID |
 | --- | --- |
@@ -39,11 +41,11 @@ The first install needs access to the npm registry. The test suite and console d
 | Revoked | The PDF matches and the university revoked this ID. |
 | NotFound | The registry has no record for this well-formed ID. |
 
-A malformed ID, non-PDF input, missing deployment or unavailable node is an error. The app never converts a connection failure into a certificate result. Verification reflects the block queried. Check again before relying on an older result.
+A malformed ID, non-PDF input, missing deployment or unavailable node is an error. The app never converts a connection failure into a certificate result. Each result identifies the block queried. The visible tab rechecks the last ID and digest every 2.5 seconds, on return to the tab and on explorer refresh. A timeout or directory failure clears the verdict. Editing either input invalidates pending work. Results are snapshots and a screenshot can become outdated.
 
 ## University and employer in separate terminals
 
-With the lab running, open another terminal in this directory. Run `npm run issuer` to deploy a separate registry with its own temporary issuer key. Leave the issuer process open. Copy its local verifier link into a browser on this machine to see a read-only view. Do not deploy another registry in that tab.
+With the lab running, open another terminal in this directory. Run `npm run issuer`. The first run prompts for a new passphrase twice, deploys a separate registry and approves the locally created deployment. Later runs unlock that CLI issuer. Password prompts hide what you type. Copy its local verifier link into a browser on this machine to see a read-only view. Do not deploy another registry in that tab.
 
 Enter these commands at the `issuer>` prompt, substituting the ID printed by the first command.
 
@@ -58,9 +60,9 @@ history
 exit
 ```
 
-The university can use any synthetic PDF path, including a quoted path with spaces. The interactive revoke command executes immediately. The signing key is lost at exit. The chain and public history remain available until the lab stops.
+The university can use any synthetic PDF path, including a quoted path with spaces. The interactive revoke command executes immediately. Exit locks the key. Rerun `npm run issuer` to reopen the same CLI account.
 
-An employer in a third terminal can independently run the following commands while the lab is up. No private key or wallet is needed. Use the trusted public registry and issuer addresses printed by the university for this session.
+An employer in a third terminal can independently run the following commands while the lab is up. No private key or wallet is needed. Use the registry and issuer addresses approved by the local operator.
 
 ```powershell
 npm run verify -- <registry> <issuer> <id> fixtures/original.pdf
@@ -78,16 +80,17 @@ The browser demo, the interactive issuer and the automated console demo use sepa
 | `npm test` | Recompile and run Node's test runner with real signatures and Hardhat EVM calls. |
 | `npm run demo` | Recompile, deploy, issue, verify, revoke and verify again. Print actual signer recovery, transaction hashes and receipt gas. |
 | `npm run lab` | Start the Hardhat RPC on loopback port 8545 and Vite on loopback port 5173 together. |
-| `npm run issuer` | Interactive Node.js issuer and signer on a running lab. |
+| `npm run issuer` | Create or unlock the encrypted CLI issuer on a running lab. |
 | `npm run history -- <registry> <issuer>` | Fetch the selected registry’s public transactions as JSON. |
-| `npm run build` | Compile and bundle the browser client into dist. A bundle still needs the local RPC. |
-| `npm run chain` and `npm run dev` | Alternative manual startup. Use one terminal per command instead of running the combined lab. The standalone Hardhat node prints disposable development credentials. Keep that terminal out of screenshots. |
-| `npm run deploy -- <public-issuer-address>` | Optional. Deploy for an existing local test wallet on a running node. Prints a local URL. |
+| `npm run build` | Compile and bundle the browser client into dist. Use the lab or Vite preview with the running RPC and local directory service. A standalone static bundle lacks the trusted directory. |
+| `npm run chain` and `npm run dev` | Alternative manual startup. Use one terminal per command instead of running the combined lab. Both approaches use the same saved blocks. |
+| `npm run trust -- <registry> <issuer>` | Operator only. Check the independently confirmed deployment and save a local approval. |
+| `npm run deploy -- <public-issuer-address>` | Optional. Deploy and approve for an existing independent test wallet on a running node. Prints a local URL. |
 | `npm run verify -- <registry> <issuer> <id> <pdf-path>` | Query the running node in another terminal after compilation. Use public addresses from Registry details. Quote paths with spaces. |
 
 Replace every angle-bracket placeholder with its actual value, including the brackets. If PowerShell blocks npm.ps1, run the same commands with npm.cmd. If ports are occupied, close the earlier lab or local node first.
 
-Tested on Linux with Node.js 24.24.0 and npm 11.21.3. Use Node 24.x. The project retains the earlier demo's five pinned dependencies.
+Tested on Linux with Node.js 22.17.0 and npm 11.8.0, and with Node.js 24.24.0 and npm 11.21.3. The project retains the earlier demo's five pinned dependencies.
 
 | Package | Version | Responsibility |
 | --- | --- | --- |
@@ -101,7 +104,7 @@ Hardhat provides the chain. The compiler script resolves OpenZeppelin from node_
 
 ### Optional browser wallet
 
-Start the lab. In another terminal deploy with the public address of an isolated test wallet. Open the URL printed by the deployment command, select that account and local chain 31337 in the wallet, then sign the typed messages. Hardhat account 0 pays for the transactions. The app never asks for a seed phrase. Never use real funds or a real university key. The disposable classroom mode is the simplest presentation route.
+Start the lab. In another terminal deploy with the public address of an isolated test wallet. Open the URL printed by the deployment command, select that account and local chain 31337 in the wallet, then sign the typed messages. Hardhat account 0 pays for the transactions. The app never asks for a seed phrase. Never use real funds or a real university key. Click **Use connected wallet** to select the issuer. The built-in Hardhat accounts cannot be approved as university issuers because their development credentials are public.
 
 ## Why these implementation choices matter
 
@@ -113,11 +116,27 @@ Start the lab. In another terminal deploy with the public address of an isolated
 - **Domain and replay.** Domain name CertRegistry, version 3, current chain ID and registry address separate this format from the earlier demo and other deployments. Reusing an ID fails even after revocation. A second revocation fails. These irreversible state transitions prevent duplicate execution inside the same domain. There is no expiry for an unused signed instruction. Anyone holding one can submit it.
 - **Status and privacy.** The mapping key is Keccak-256 of the 32 raw ID bytes. Each record stores the SHA-256 digest, signed issue time and state (Absent, Active or Revoked). The original ID is public in events and calldata. Hashing the ID does not conceal it. The signature remains visible in transaction calldata. Files, names, grades and keys stay off-chain. Hashes can still link identical documents. The university signature authenticates the record, while the truth of the academic claim depends on university procedures.
 
-### Trust and scope
+### Trust and recovery
 
-Treat the registry and issuer addresses as trusted configuration supplied through a university channel. A link supplied solely by a document holder can point to their own registry. The app checks chain ID, deployed code presence and the reported issuer, but cannot establish an institution's real identity independently. Use the local node only on a trusted machine. A development chain can be reset or manipulated. Resetting to the same chain ID and contract address with the same key also recreates the signing domain. Use fresh disposable issuers for each lab.
+- **Independent approval.** The operator controls a local directory outside the web root. `scripts/trust.js` checks the direct deployment transaction against the compiled constructor and issuer. It pins chain ID, both addresses, runtime code hash and deployment block hash. The employer page and Node clients use `shared/trust.js` to verify these pins and the on-chain issuer and EIP-712 domain. A link alone cannot enroll an issuer. Always open the trusted local application. A fake website can display anything.
+- **Signing access.** The browser uses ethers V3 encrypted JSON with scrypt and stores the encrypted backup locally. Reloading locks the key. Unlock it in the same browser or select the saved JSON file and enter the passphrase in a fresh browser. The app checks the recovered address. Keep the browser backup and passphrase separately. The CLI keeps its own encrypted wallet and registry information in `issuer.json`. The CLI file and browser backup have different formats. Losing the passphrase or all backup copies loses signing access. Existing records stay readable. The issuer is immutable, so recovery without the key requires a new deployment and reissuance.
+- **Chain recovery.** `scripts/chain.js` saves one signed transaction per auto-mined block with its time and hashes. At startup it replays those transactions on the local Hardhat EVM and checks the genesis, transaction and block hashes before serving requests. This reconstructs the same history. It creates no extra issuance or revocation on the restored chain. A failed validation stops startup. Keep the original lab folder and pinned versions. The local RPC supports the project's read calls and standard transactions from Hardhat account 0. Use isolated tests for special development RPC commands.
+- **Backup.** The lab prints its state folder under your home directory in `.sec540`. Stop the lab before copying the entire state folder, including `chain.json`, `trusted-registries.json` and any `issuer.json`. Keep it outside the repository. Keep the browser backup separately. To move a lab, point **each** terminal at the same copied folder before starting, for example with `$env:SEC540_HOME = "$HOME\SEC540-restored"` in PowerShell. To start fresh, choose a new empty folder and a fresh university key. Use a single running node per state folder. Never silently replace newer records with an old snapshot.
+- **Scope.** This is a trusted, single-machine teaching environment. The operator controls the directory and history. A local administrator could replace files or roll back the chain. Encrypted backups do not protect a compromised browser or an unlocked session. A production university would need independent identity governance, protected signing, rotation, durable replicated storage and independent chain validation. Never reuse a key after resetting to the same chain ID and contract address, which can recreate a signing domain.
 
-TP2 assumes one issuer and an honest local development chain. Production deployment, issuer key compromise, key rotation, consensus attacks and a production university portal are outside this classroom prototype. The browser demo loses its temporary key on reload. Verification remains possible until the node stops. Start a fresh registry at the base URL if the key is lost.
+### Repeat the integration checks
+
+The normal app and `npm test` require Node.js only. Optional end-to-end checks use Python 3 and Playwright for Chromium. Stop any running lab first. Each script starts an isolated lab with temporary state on the usual ports. Run from the project root after `npm ci`.
+
+```powershell
+npm run compile
+python integration/issuer.py
+python -m pip install playwright
+python -m playwright install chromium
+python integration/browser.py
+```
+
+The CLI check covers password rejection, signing after exit, missing trust and an inconsistent journal. The browser check exercises two tabs, a directory outage, browser backup recovery, status changes and a full node restart. Set `CHROMIUM_PATH` only if supplying your own Chromium executable.
 
 ## Architecture and evidence checks
 
@@ -139,7 +158,7 @@ The explorer scans this registry’s events from genesis through the selected he
 - `test/crypto.test.js` checks hashing and signatures. `test/registry.test.js` exercises the EVM. Negative tests decode the expected Solidity error via static calls. Positive state changes are mined transactions.
 - `DEMO.md` contains a speaking guide and questions. `evidence/` contains recorded output from an actual run. No application or test reads this evidence.
 
-The browser and CLI checks in evidence are separate integration runs on temporary local deployments. Run the steps in this guide to reproduce them. The ZIP omits Git history and dependencies. To track a new extracted copy locally, run `git init` and `git status --short` and review the file list. The ignore rules exclude .env variants, generated files, keys and PDFs except the two synthetic fixtures. Never put private material in the project, overwrite the fixtures with real documents, or force-add secrets. No remote is required.
+The browser and CLI checks in evidence are separate integration runs on temporary local deployments. The original review covered GitHub revision f3935ed. The evidence here was recorded after the fixes. Run the steps in this guide to reproduce them. The ZIP omits Git history and dependencies. To track a new extracted copy locally, run `git init` and `git status --short` and review the file list. The ignore rules exclude .env variants, generated files, keys and PDFs except the two synthetic fixtures. Never put private material in the project, overwrite the fixtures with real documents, or force-add secrets. No remote is required.
 
 ### Technical references
 

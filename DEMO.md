@@ -1,10 +1,10 @@
 # SEC 540 presentation guide
 
-Allow four minutes for the live demonstration. Run `npm ci` before class. Keep the two synthetic PDFs handy. Start `npm run lab`, open http://127.0.0.1:5173/ and keep the original issuer tab open throughout. Use `npm run demo` as a separate console demonstration if needed.
+Allow four minutes for the live demonstration. Run `npm ci` before class. Keep the two synthetic PDFs handy. Start `npm run lab`, open http://127.0.0.1:5173/ and prepare a second PowerShell window in the same folder. Use a fresh passphrase and keep it off screen. Use `npm run demo` as a separate console demonstration if needed.
 
 ## 1. University and document integrity
 
-**Show** the original PDF with grade A and the modified copy with grade B. Deploy a registry, expand Registry details and issue the original.
+**Show** the original PDF with grade A and the modified copy with grade B. Deploy with a passphrase and save the encrypted backup outside the project. Run the displayed approval command in your second terminal, then click **Check approval**. Explain that only the local university operator may enroll the deployment. Expand Registry details and issue the original.
 
 **Say** “Our university finalizes the PDF, reads its exact bytes and computes a 256-bit SHA-256 digest. The certificate ID is a separate random value. The graduate receives the original PDF and that ID. The university signs the ID, hash and issue time together. Changing any of those fields invalidates that signature.”
 
@@ -20,11 +20,11 @@ The four stages are SHA-256 over the PDF, Keccak-256 over the typed record and d
 
 ## 3. Employer and revocation
 
-**Show** verification of the original and modified files under the same ID. Change one ID digit and restore it. Revoke the original ID and verify the original PDF again.
+**Show** verification of the original and modified files under the same ID. Change one ID digit and restore it. Open the verifier link in another tab and verify the original file. Read out the block number. Revoke the ID in the issuer tab and return to the verifier. Watch the result update automatically. Click **Refresh** and compare the verdict with the newest explorer row.
 
 **Say** “The employer computes the hash locally. The contract checks whether this ID exists, whether the hash matches and then whether the record is revoked. It returns one of four results. The original can still have the right hash after revocation, but the university has withdrawn its validity. Revocation preserves the record.”
 
-**Open the blockchain explorer.** Expand Issued and Revoked. Read the actual block numbers. In a fresh lab with no intervening transactions, the parent hash of the revocation block matches the issuance block hash. Compare the unchanged PDF hash and changed state. Point to the recovered university address and the separate gas payer. Refresh the list after verifying once more. It should have the same number of rows. Export JSON before closing the lab.
+**Open the blockchain explorer.** Expand Issued and Revoked. Read the actual block numbers. In a fresh lab with no intervening transactions, the parent hash of the revocation block matches the issuance block hash. Compare the unchanged PDF hash and changed state. Point to the recovered university address and the separate gas payer. Refresh the list after verifying once more. It should have the same number of rows. Export JSON as evidence. For a recovery demonstration, stop with Ctrl+C, rerun `npm run lab` in the same folder and choose **Resume registry**. Show that the revoked certificate and block hashes survived. Unlock the issuer with your passphrase.
 
 **Say** “Certificate signs the ID, document hash and issue time. Revocation signs the ID and revocation time. The registry computes a Keccak-256 storage key from the random ID. It preserves the original record and changes only its state. An edited document under a revoked ID still returns Mismatch because the hash comparison comes first.”
 
@@ -42,7 +42,7 @@ Use `npm test` to show the negative cases. The tests labeled 01 through 10 corre
 | Does EIP-712 alone stop replay? | No. It separates signing contexts. The contract also consumes each ID once and permits only one active-to-revoked transition. |
 | Why is a second signature needed to revoke? | Granting a certificate and withdrawing it are different intentions. A different type name gives a different digest. |
 | Why does verify skip another signature check? | Only authenticated issuance can create a record. Its hash and time cannot be edited. Verification reads that protected state and the current revocation flag. |
-| What if the employer receives a fake registry link? | Confirm the registry and issuer addresses through a trusted university channel. A holder-controlled deployment can claim its own issuer. |
+| What if the employer receives a fake registry link? | The trusted local app rejects deployments missing from the operator’s directory. A university must still establish its real identity independently. |
 | Does a Valid result identify the holder? | It covers the exact registered file and its current status. The employer must separately check the holder's identity. |
 | Can a valid certificate fail after saving it again? | Yes. Metadata or compression changes can alter the bytes. Ask for the original issued file. |
 | What if the issuer key is stolen? | The contract would accept the stolen key's signatures. Production work would require protected signing, key rotation and incident recovery. |
