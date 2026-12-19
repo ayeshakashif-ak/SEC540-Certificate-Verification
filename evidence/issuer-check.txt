@@ -1,0 +1,5 @@
+Local Ethereum ready at block 0 · State folder /tmp/tmpembcdiy8
+Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.
+CLI resumed, rejected incorrect password, verified at block 2 and revoked at block 3
+CLI rejected unapproved deployment. Passphrase absent from saved lab files.
+Lab refused a journal with an inconsistent block hash

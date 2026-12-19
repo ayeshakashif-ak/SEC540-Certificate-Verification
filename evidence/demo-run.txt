@@ -1,0 +1,31 @@
+
+> sec540-certificate-verifier@1.0.0 demo
+> npm run compile && node scripts/demo.js
+
+
+> sec540-certificate-verifier@1.0.0 compile
+> node scripts/compile.js
+
+Compiled with 0.8.30+commit.73712a01.Emscripten.clang
+Local chain 31337 • Registry 0x5FbDB2315678afecb367f032d93F642f64180aa3
+Authorized university 0x62bCd163b247Ef232C9e820A0BF1b066407e651d
+Transaction relayer   0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+Certificate ID 0xb9d1583bda6fc0ebac832da25ba54aec50b4f8cdf6b6b1113940e9fe556bf110
+Issue time 2026-12-19T11:52:31.000Z
+
+Certificate EIP-712 digest 0xe72211ce69a47a628f98bfc5f9cc2ea4ee7a20a5c1dd966912cb03334d18ef6a
+Recovered signer 0x62bCd163b247Ef232C9e820A0BF1b066407e651d
+Block 2 hash 0x78cd1baa26dd4d0c03e66746366ab44cdfc8ff8b0e6dbdd1fb8896d9c3f2bd59
+Transaction 0xe05ff76f3e434bff8aa138e474e2a4b4c9b303638fca1925da0700845c58cee2 • Gas 75770
+Original PDF • SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d → Valid
+Edited PDF • SHA-256 0x5c14b9465b65b2a0e173ce4a82e29cab103f349500119236f8f0950566a8a6da → Mismatch
+Fresh ID • SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d → NotFound
+
+Revocation EIP-712 digest 0x8506100b8df6c8caf734ba5e4340c80008ed9e08cfc5066fe83fb881d12ef963
+Recovered signer 0x62bCd163b247Ef232C9e820A0BF1b066407e651d
+Block 3 hash 0x396df0e464f440a4c61344584abd21aafdff339cc6a9c7d4623bfe130788faa6
+Transaction 0xd45f8d3b42ef715195dda987ccdd22ebfb5a78b4dc0de8cd54603b8095d5c2d5 • Gas 35622
+Original PDF after revocation • SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d → Revoked
+Block 1 RegistryCreated • hash 0xa23888166b6bc5b8392838e6a74b2c6a0a9c26cc213913517d03df204314b944 • parent 0xab7d4fdf8430c6b973ca26281e3c5de379ba2638eb68e07d5871f340311c6047
+Block 2 Issued • hash 0x78cd1baa26dd4d0c03e66746366ab44cdfc8ff8b0e6dbdd1fb8896d9c3f2bd59 • parent 0xa23888166b6bc5b8392838e6a74b2c6a0a9c26cc213913517d03df204314b944
+Block 3 Revoked • hash 0x396df0e464f440a4c61344584abd21aafdff339cc6a9c7d4623bfe130788faa6 • parent 0x78cd1baa26dd4d0c03e66746366ab44cdfc8ff8b0e6dbdd1fb8896d9c3f2bd59
