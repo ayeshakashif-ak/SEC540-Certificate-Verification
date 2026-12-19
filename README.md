@@ -2,11 +2,11 @@
 
 SEC 540 • Ayesha Kashif (528), Warisha Ali (529), Aiman Fatima Soofi (530)
 
-A local Ethereum prototype for one university. A graduate shares the original PDF and a random certificate ID. The employer checks those exact bytes against the university's registry without a wallet. This implements the issuance, verification and revocation flow in TP2 sections 3, 6 and 7.
+A local Ethereum prototype for one university. A graduate shares the original PDF and a random certificate ID. The employer checks those exact bytes against the university's registry without a wallet.
 
-## Start here
+## Introduction
 
-This release uses CertRegistry version 3. Start a new lab for this update. It cannot recover an earlier in-memory session that was already closed. Keep your original folder and exported history separately.
+This release uses CertRegistry version 3. Start a new lab for this update. 
 
 Use Node.js 22.13+ within the 22.x line or Node.js 24.x, with npm. Node 22.17.0 and npm 11.8.0 are sufficient. Extract the ZIP and open PowerShell or a terminal in the folder containing package.json. Keep the folder on a local drive. Run these commands in order.
 
@@ -19,8 +19,6 @@ npm test
 npm run demo
 npm run lab
 ```
-
-On Windows, stop the old lab with Ctrl+C before reinstalling so the native Hardhat file is free. For a clean start, extract to a new folder. If PowerShell blocks npm.ps1, use npm.cmd.
 
 The first install needs access to the npm registry. The test suite and console demo each create an isolated Hardhat blockchain and close it afterward. Their IDs work only during that run. The last command starts a separate interactive lab. It stays running until Ctrl+C. No account import, .env file, private key entry, real ETH or browser extension is required for the lab.
 
