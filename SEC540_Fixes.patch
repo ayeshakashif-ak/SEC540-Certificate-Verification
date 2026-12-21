@@ -1,0 +1,1813 @@
+diff --git a/.gitignore b/.gitignore
+index 4da325c..31e261a 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -16,3 +16,9 @@ secrets/
+ *.pdf
+ !fixtures/original.pdf
+ !fixtures/modified.pdf
++SEC540-issuer-*.json
++issuer.json
++chain.json
++trusted-registries.json
++*.json.tmp
++__pycache__/
+diff --git a/DEMO.md b/DEMO.md
+index 6fb9c53..b39747d 100644
+--- a/DEMO.md
++++ b/DEMO.md
+@@ -1,10 +1,10 @@
+ # SEC 540 presentation guide
+ 
+-Allow four minutes for the live demonstration. Run `npm ci` before class. Keep the two synthetic PDFs handy. Start `npm run lab`, open http://127.0.0.1:5173/ and keep the original issuer tab open throughout. Use `npm run demo` as a separate console demonstration if needed.
++Allow four minutes for the live demonstration. Run `npm ci` before class. Keep the two synthetic PDFs handy. Start `npm run lab`, open http://127.0.0.1:5173/ and prepare a second PowerShell window in the same folder. Use a fresh passphrase and keep it off screen. Use `npm run demo` as a separate console demonstration if needed.
+ 
+ ## 1. University and document integrity
+ 
+-**Show** the original PDF with grade A and the modified copy with grade B. Deploy a registry, expand Registry details and issue the original.
++**Show** the original PDF with grade A and the modified copy with grade B. Deploy with a passphrase and save the encrypted backup outside the project. Run the displayed approval command in your second terminal, then click **Check approval**. Explain that only the local university operator may enroll the deployment. Expand Registry details and issue the original.
+ 
+ **Say** “Our university finalizes the PDF, reads its exact bytes and computes a 256-bit SHA-256 digest. The certificate ID is a separate random value. The graduate receives the original PDF and that ID. The university signs the ID, hash and issue time together. Changing any of those fields invalidates that signature.”
+ 
+@@ -20,11 +20,11 @@ The four stages are SHA-256 over the PDF, Keccak-256 over the typed record and d
+ 
+ ## 3. Employer and revocation
+ 
+-**Show** verification of the original and modified files under the same ID. Change one ID digit and restore it. Revoke the original ID and verify the original PDF again.
++**Show** verification of the original and modified files under the same ID. Change one ID digit and restore it. Open the verifier link in another tab and verify the original file. Read out the block number. Revoke the ID in the issuer tab and return to the verifier. Watch the result update automatically. Click **Refresh** and compare the verdict with the newest explorer row.
+ 
+ **Say** “The employer computes the hash locally. The contract checks whether this ID exists, whether the hash matches and then whether the record is revoked. It returns one of four results. The original can still have the right hash after revocation, but the university has withdrawn its validity. Revocation preserves the record.”
+ 
+-**Open the blockchain explorer.** Expand Issued and Revoked. Read the actual block numbers. In a fresh lab with no intervening transactions, the parent hash of the revocation block matches the issuance block hash. Compare the unchanged PDF hash and changed state. Point to the recovered university address and the separate gas payer. Refresh the list after verifying once more. It should have the same number of rows. Export JSON before closing the lab.
++**Open the blockchain explorer.** Expand Issued and Revoked. Read the actual block numbers. In a fresh lab with no intervening transactions, the parent hash of the revocation block matches the issuance block hash. Compare the unchanged PDF hash and changed state. Point to the recovered university address and the separate gas payer. Refresh the list after verifying once more. It should have the same number of rows. Export JSON as evidence. For a recovery demonstration, stop with Ctrl+C, rerun `npm run lab` in the same folder and choose **Resume registry**. Show that the revoked certificate and block hashes survived. Unlock the issuer with your passphrase.
+ 
+ **Say** “Certificate signs the ID, document hash and issue time. Revocation signs the ID and revocation time. The registry computes a Keccak-256 storage key from the random ID. It preserves the original record and changes only its state. An edited document under a revoked ID still returns Mismatch because the hash comparison comes first.”
+ 
+@@ -42,7 +42,7 @@ Use `npm test` to show the negative cases. The tests labeled 01 through 10 corre
+ | Does EIP-712 alone stop replay? | No. It separates signing contexts. The contract also consumes each ID once and permits only one active-to-revoked transition. |
+ | Why is a second signature needed to revoke? | Granting a certificate and withdrawing it are different intentions. A different type name gives a different digest. |
+ | Why does verify skip another signature check? | Only authenticated issuance can create a record. Its hash and time cannot be edited. Verification reads that protected state and the current revocation flag. |
+-| What if the employer receives a fake registry link? | Confirm the registry and issuer addresses through a trusted university channel. A holder-controlled deployment can claim its own issuer. |
++| What if the employer receives a fake registry link? | The trusted local app rejects deployments missing from the operator’s directory. A university must still establish its real identity independently. |
+ | Does a Valid result identify the holder? | It covers the exact registered file and its current status. The employer must separately check the holder's identity. |
+ | Can a valid certificate fail after saving it again? | Yes. Metadata or compression changes can alter the bytes. Ask for the original issued file. |
+ | What if the issuer key is stolen? | The contract would accept the stolen key's signatures. Production work would require protected signing, key rotation and incident recovery. |
+diff --git a/README.md b/README.md
+index 36e2096..cd9e5df 100644
+--- a/README.md
++++ b/README.md
+@@ -6,9 +6,9 @@ A local Ethereum prototype for one university. A graduate shares the original PD
+ 
+ ## Start here
+ 
+-This release uses CertRegistry version 3. Deploy a new registry after upgrading. Earlier signing formats and addresses are not interchangeable.
++This release uses CertRegistry version 3. Start a new lab for this update. It cannot recover an earlier in-memory session that was already closed. Keep your original folder and exported history separately.
+ 
+-Install Node.js 24 with npm. Extract the ZIP and open PowerShell or a terminal in the folder containing package.json. Keep the folder on a local drive. Run these commands in order.
++Use Node.js 22.13+ within the 22.x line or Node.js 24.x, with npm. Node 22.17.0 and npm 11.8.0 are sufficient. Extract the ZIP and open PowerShell or a terminal in the folder containing package.json. Keep the folder on a local drive. Run these commands in order.
+ 
+ ```powershell
+ node --version
+@@ -20,17 +20,19 @@ npm run demo
+ npm run lab
+ ```
+ 
++On Windows, stop the old lab with Ctrl+C before reinstalling so the native Hardhat file is free. For a clean start, extract to a new folder. If PowerShell blocks npm.ps1, use npm.cmd.
++
+ The first install needs access to the npm registry. The test suite and console demo each create an isolated Hardhat blockchain and close it afterward. Their IDs work only during that run. The last command starts a separate interactive lab. It stays running until Ctrl+C. No account import, .env file, private key entry, real ETH or browser extension is required for the lab.
+ 
+ ## Live browser demonstration
+ 
+-1. Open http://127.0.0.1:5173/ and click **Deploy demo registry**. Keep this tab open without reloading. The issuer key exists only in this tab's memory. Expand **Registry details** to compare the issuer and transaction relayer.
+-2. Under **Issue a certificate**, choose `fixtures/original.pdf` and click **Sign and issue**. Save the generated ID. The app fills both other ID boxes for you. The issuer should give this ID to the graduate separately from the finalized PDF.
+-3. Choose that same file under **Verify a certificate** and click **Verify certificate**. Read the result and SHA-256 digest. Now choose `fixtures/modified.pdf` using the same ID. The only changed byte is the grade, from A to B. Do not issue the changed file.
+-4. Change the last hex digit of the ID in the verification box to another digit, keeping the length. Verify for an unknown ID. Restore the issued ID with **Copy issued ID**. You can also use **Copy verifier link** in Registry details and open it in a second tab on this machine. That tab only needs the ID and file to verify.
+-5. In the original tab, confirm the issued ID under **Revoke a certificate**. Click **Sign and revoke** and accept the confirmation. Verify the original PDF again. Repeat the revocation to see the duplicate guard.
+-6. Open **Blockchain explorer** below the actions. Expand the deployment, issuance and revocation rows. Compare the recovered signer with the university and the gas payer. Compare a block’s parent hash with the preceding block hash. Use **Refresh** to see activity from another client, filter by ID or transaction, then **Export JSON** for the whole registry snapshot. The filter only controls the display. Verification reads state and adds no row.
+-7. Stop the lab with Ctrl+C. All local blockchain state disappears. A new run needs a fresh deployment and issuance.
++1. Open http://127.0.0.1:5173/ on the lab machine. For the first run, enter a unique passphrase of at least 12 characters twice and click **Deploy demo registry**. Click **Save encrypted backup**. Store it outside the project and keep the passphrase separately.
++2. In a second PowerShell window in the same project folder, run the full `npm run trust -- …` command displayed by your own new deployment. This is the operator’s approval. Never copy a trust command from a graduate or an untrusted website. In the original tab, click **Check approval**. Expand **Registry details** and compare the issuer and relayer addresses.
++3. Under **Issue a certificate**, choose `fixtures/original.pdf` and click **Sign and issue**. Use **Copy issued ID** and save it. Keep the finalized PDF unchanged. Give the graduate the PDF and ID separately.
++4. In **Registry details**, click **Copy verifier link** and open it in another tab. Enter the ID and select the original file. Verify it, then try `fixtures/modified.pdf` under the same ID. The single changed byte represents a grade change from A to B. Change one hex digit in the ID and check the unknown ID. Restore the original ID and PDF, then verify again.
++5. In the issuer tab, confirm the ID and click **Sign and revoke**. Return to the employer tab. The original result now shows **Revoked** at a later block. **Refresh** in the explorer also rechecks the last ID and hash. The original PDF digest stays the same.
++6. Expand the explorer rows. Compare the recovered issuer with the gas payer. Check the parent hash against the immediately preceding block. **Export JSON** saves the full public snapshot, even when the displayed list is filtered. Verification adds no block.
++7. Stop with Ctrl+C, restart with `npm run lab` in the same folder and click **Resume registry**. Unlock signing with the same passphrase. Recheck the old ID. It remains revoked. Do not deploy a new registry to resume an existing one.
+ 
+ | Contract result | Meaning for this ID |
+ | --- | --- |
+@@ -39,11 +41,11 @@ The first install needs access to the npm registry. The test suite and console d
+ | Revoked | The PDF matches and the university revoked this ID. |
+ | NotFound | The registry has no record for this well-formed ID. |
+ 
+-A malformed ID, non-PDF input, missing deployment or unavailable node is an error. The app never converts a connection failure into a certificate result. Verification reflects the block queried. Check again before relying on an older result.
++A malformed ID, non-PDF input, missing deployment or unavailable node is an error. The app never converts a connection failure into a certificate result. Each result identifies the block queried. The visible tab rechecks the last ID and digest every 2.5 seconds, on return to the tab and on explorer refresh. A timeout or directory failure clears the verdict. Editing either input invalidates pending work. Results are snapshots and a screenshot can become outdated.
+ 
+ ## University and employer in separate terminals
+ 
+-With the lab running, open another terminal in this directory. Run `npm run issuer` to deploy a separate registry with its own temporary issuer key. Leave the issuer process open. Copy its local verifier link into a browser on this machine to see a read-only view. Do not deploy another registry in that tab.
++With the lab running, open another terminal in this directory. Run `npm run issuer`. The first run prompts for a new passphrase twice, deploys a separate registry and approves the locally created deployment. Later runs unlock that CLI issuer. Password prompts hide what you type. Copy its local verifier link into a browser on this machine to see a read-only view. Do not deploy another registry in that tab.
+ 
+ Enter these commands at the `issuer>` prompt, substituting the ID printed by the first command.
+ 
+@@ -58,9 +60,9 @@ history
+ exit
+ ```
+ 
+-The university can use any synthetic PDF path, including a quoted path with spaces. The interactive revoke command executes immediately. The signing key is lost at exit. The chain and public history remain available until the lab stops.
++The university can use any synthetic PDF path, including a quoted path with spaces. The interactive revoke command executes immediately. Exit locks the key. Rerun `npm run issuer` to reopen the same CLI account.
+ 
+-An employer in a third terminal can independently run the following commands while the lab is up. No private key or wallet is needed. Use the trusted public registry and issuer addresses printed by the university for this session.
++An employer in a third terminal can independently run the following commands while the lab is up. No private key or wallet is needed. Use the registry and issuer addresses approved by the local operator.
+ 
+ ```powershell
+ npm run verify -- <registry> <issuer> <id> fixtures/original.pdf
+@@ -78,16 +80,17 @@ The browser demo, the interactive issuer and the automated console demo use sepa
+ | `npm test` | Recompile and run Node's test runner with real signatures and Hardhat EVM calls. |
+ | `npm run demo` | Recompile, deploy, issue, verify, revoke and verify again. Print actual signer recovery, transaction hashes and receipt gas. |
+ | `npm run lab` | Start the Hardhat RPC on loopback port 8545 and Vite on loopback port 5173 together. |
+-| `npm run issuer` | Interactive Node.js issuer and signer on a running lab. |
++| `npm run issuer` | Create or unlock the encrypted CLI issuer on a running lab. |
+ | `npm run history -- <registry> <issuer>` | Fetch the selected registry’s public transactions as JSON. |
+-| `npm run build` | Compile and bundle the browser client into dist. A bundle still needs the local RPC. |
+-| `npm run chain` and `npm run dev` | Alternative manual startup. Use one terminal per command instead of running the combined lab. The standalone Hardhat node prints disposable development credentials. Keep that terminal out of screenshots. |
+-| `npm run deploy -- <public-issuer-address>` | Optional. Deploy for an existing local test wallet on a running node. Prints a local URL. |
++| `npm run build` | Compile and bundle the browser client into dist. Use the lab or Vite preview with the running RPC and local directory service. A standalone static bundle lacks the trusted directory. |
++| `npm run chain` and `npm run dev` | Alternative manual startup. Use one terminal per command instead of running the combined lab. Both approaches use the same saved blocks. |
++| `npm run trust -- <registry> <issuer>` | Operator only. Check the independently confirmed deployment and save a local approval. |
++| `npm run deploy -- <public-issuer-address>` | Optional. Deploy and approve for an existing independent test wallet on a running node. Prints a local URL. |
+ | `npm run verify -- <registry> <issuer> <id> <pdf-path>` | Query the running node in another terminal after compilation. Use public addresses from Registry details. Quote paths with spaces. |
+ 
+ Replace every angle-bracket placeholder with its actual value, including the brackets. If PowerShell blocks npm.ps1, run the same commands with npm.cmd. If ports are occupied, close the earlier lab or local node first.
+ 
+-Tested on Linux with Node.js 24.24.0 and npm 11.21.3. Use Node 24.x. The project retains the earlier demo's five pinned dependencies.
++Tested on Linux with Node.js 22.17.0 and npm 11.8.0, and with Node.js 24.24.0 and npm 11.21.3. The project retains the earlier demo's five pinned dependencies.
+ 
+ | Package | Version | Responsibility |
+ | --- | --- | --- |
+@@ -101,7 +104,7 @@ Hardhat provides the chain. The compiler script resolves OpenZeppelin from node_
+ 
+ ### Optional browser wallet
+ 
+-Start the lab. In another terminal deploy with the public address of an isolated test wallet. Open the URL printed by the deployment command, select that account and local chain 31337 in the wallet, then sign the typed messages. Hardhat account 0 pays for the transactions. The app never asks for a seed phrase. Never use real funds or a real university key. The disposable classroom mode is the simplest presentation route.
++Start the lab. In another terminal deploy with the public address of an isolated test wallet. Open the URL printed by the deployment command, select that account and local chain 31337 in the wallet, then sign the typed messages. Hardhat account 0 pays for the transactions. The app never asks for a seed phrase. Never use real funds or a real university key. Click **Use connected wallet** to select the issuer. The built-in Hardhat accounts cannot be approved as university issuers because their development credentials are public.
+ 
+ ## Why these implementation choices matter
+ 
+@@ -113,11 +116,27 @@ Start the lab. In another terminal deploy with the public address of an isolated
+ - **Domain and replay.** Domain name CertRegistry, version 3, current chain ID and registry address separate this format from the earlier demo and other deployments. Reusing an ID fails even after revocation. A second revocation fails. These irreversible state transitions prevent duplicate execution inside the same domain. There is no expiry for an unused signed instruction. Anyone holding one can submit it.
+ - **Status and privacy.** The mapping key is Keccak-256 of the 32 raw ID bytes. Each record stores the SHA-256 digest, signed issue time and state (Absent, Active or Revoked). The original ID is public in events and calldata. Hashing the ID does not conceal it. The signature remains visible in transaction calldata. Files, names, grades and keys stay off-chain. Hashes can still link identical documents. The university signature authenticates the record, while the truth of the academic claim depends on university procedures.
+ 
+-### Trust and scope
++### Trust and recovery
++
++- **Independent approval.** The operator controls a local directory outside the web root. `scripts/trust.js` checks the direct deployment transaction against the compiled constructor and issuer. It pins chain ID, both addresses, runtime code hash and deployment block hash. The employer page and Node clients use `shared/trust.js` to verify these pins and the on-chain issuer and EIP-712 domain. A link alone cannot enroll an issuer. Always open the trusted local application. A fake website can display anything.
++- **Signing access.** The browser uses ethers V3 encrypted JSON with scrypt and stores the encrypted backup locally. Reloading locks the key. Unlock it in the same browser or select the saved JSON file and enter the passphrase in a fresh browser. The app checks the recovered address. Keep the browser backup and passphrase separately. The CLI keeps its own encrypted wallet and registry information in `issuer.json`. The CLI file and browser backup have different formats. Losing the passphrase or all backup copies loses signing access. Existing records stay readable. The issuer is immutable, so recovery without the key requires a new deployment and reissuance.
++- **Chain recovery.** `scripts/chain.js` saves one signed transaction per auto-mined block with its time and hashes. At startup it replays those transactions on the local Hardhat EVM and checks the genesis, transaction and block hashes before serving requests. This reconstructs the same history. It creates no extra issuance or revocation on the restored chain. A failed validation stops startup. Keep the original lab folder and pinned versions. The local RPC supports the project's read calls and standard transactions from Hardhat account 0. Use isolated tests for special development RPC commands.
++- **Backup.** The lab prints its state folder under your home directory in `.sec540`. Stop the lab before copying the entire state folder, including `chain.json`, `trusted-registries.json` and any `issuer.json`. Keep it outside the repository. Keep the browser backup separately. To move a lab, point **each** terminal at the same copied folder before starting, for example with `$env:SEC540_HOME = "$HOME\SEC540-restored"` in PowerShell. To start fresh, choose a new empty folder and a fresh university key. Use a single running node per state folder. Never silently replace newer records with an old snapshot.
++- **Scope.** This is a trusted, single-machine teaching environment. The operator controls the directory and history. A local administrator could replace files or roll back the chain. Encrypted backups do not protect a compromised browser or an unlocked session. A production university would need independent identity governance, protected signing, rotation, durable replicated storage and independent chain validation. Never reuse a key after resetting to the same chain ID and contract address, which can recreate a signing domain.
++
++### Repeat the integration checks
+ 
+-Treat the registry and issuer addresses as trusted configuration supplied through a university channel. A link supplied solely by a document holder can point to their own registry. The app checks chain ID, deployed code presence and the reported issuer, but cannot establish an institution's real identity independently. Use the local node only on a trusted machine. A development chain can be reset or manipulated. Resetting to the same chain ID and contract address with the same key also recreates the signing domain. Use fresh disposable issuers for each lab.
++The normal app and `npm test` require Node.js only. Optional end-to-end checks use Python 3 and Playwright for Chromium. Stop any running lab first. Each script starts an isolated lab with temporary state on the usual ports. Run from the project root after `npm ci`.
++
++```powershell
++npm run compile
++python integration/issuer.py
++python -m pip install playwright
++python -m playwright install chromium
++python integration/browser.py
++```
+ 
+-TP2 assumes one issuer and an honest local development chain. Production deployment, issuer key compromise, key rotation, consensus attacks and a production university portal are outside this classroom prototype. The browser demo loses its temporary key on reload. Verification remains possible until the node stops. Start a fresh registry at the base URL if the key is lost.
++The CLI check covers password rejection, signing after exit, missing trust and an inconsistent journal. The browser check exercises two tabs, a directory outage, browser backup recovery, status changes and a full node restart. Set `CHROMIUM_PATH` only if supplying your own Chromium executable.
+ 
+ ## Architecture and evidence checks
+ 
+@@ -139,7 +158,7 @@ The explorer scans this registry’s events from genesis through the selected he
+ - `test/crypto.test.js` checks hashing and signatures. `test/registry.test.js` exercises the EVM. Negative tests decode the expected Solidity error via static calls. Positive state changes are mined transactions.
+ - `DEMO.md` contains a speaking guide and questions. `evidence/` contains recorded output from an actual run. No application or test reads this evidence.
+ 
+-The browser and CLI checks in evidence are separate integration runs on temporary local deployments. Run the steps in this guide to reproduce them. The ZIP omits Git history and dependencies. To track a new extracted copy locally, run `git init` and `git status --short` and review the file list. The ignore rules exclude .env variants, generated files, keys and PDFs except the two synthetic fixtures. Never put private material in the project, overwrite the fixtures with real documents, or force-add secrets. No remote is required.
++The browser and CLI checks in evidence are separate integration runs on temporary local deployments. The original review covered GitHub revision f3935ed. The evidence here was recorded after the fixes. Run the steps in this guide to reproduce them. The ZIP omits Git history and dependencies. To track a new extracted copy locally, run `git init` and `git status --short` and review the file list. The ignore rules exclude .env variants, generated files, keys and PDFs except the two synthetic fixtures. Never put private material in the project, overwrite the fixtures with real documents, or force-add secrets. No remote is required.
+ 
+ ### Technical references
+ 
+diff --git a/app.js b/app.js
+index 8a50ba6..4e0b1d6 100644
+--- a/app.js
++++ b/app.js
+@@ -2,45 +2,92 @@ import { explorer } from "./explorer.js";
+ import { BrowserProvider, JsonRpcProvider, Wallet, getAddress } from "ethers";
+ import artifact from "./build/CertRegistry.json";
+ import {
+-  chainId, rpcUrl, deployRegistry, loadRegistry, signIssue, submitIssue,
+-  signRevoke, submitRevoke, verifyCertificate, checkId,
++  chainId, rpcUrl, deployRegistry, signIssue, submitIssue, docHash,
++  signRevoke, submitRevoke, verifyHash, checkId,
+ } from "./shared/certificate.js";
++import { trustedRegistry } from "./shared/trust.js";
++import { protect, recover } from "./shared/keys.js";
+ 
+ const el = selector => document.querySelector(selector);
+ const provider = new JsonRpcProvider(rpcUrl, undefined, { cacheTimeout: -1 });
+-let refreshHistory, ctx, issuer, sessionWallet, issuedId;
++let refreshHistory, ctx, issuer, sessionWallet, issuedId, address;
+ const problem = error => error.shortMessage || error.message;
+ const bytes = async data => new Uint8Array(await data.get("pdf").arrayBuffer());
++const query = new URLSearchParams(location.search);
++const readOnly = query.get("view") === "verify";
++const keyName = () => "sec540-v3-" + issuer;
++const link = (registry, signer) => "?registry=" + registry + "&issuer=" + signer;
++async function directory() {
++  const response = await fetch("/trusted-registries.json", { cache: "no-store", signal: AbortSignal.timeout(4500) });
++  if (!response.ok) throw new Error("University directory unavailable.");
++  const entries = await response.json();
++  if (!Array.isArray(entries)) throw new Error("Invalid university directory.");
++  return entries;
++}
++async function authorized() {
++  return trustedRegistry(provider, artifact.abi, address, issuer, await directory());
++}
+ 
+-async function activate(address, publicIssuer) {
+-  issuer = getAddress(publicIssuer);
+-  ctx = await loadRegistry(provider, artifact.abi, address, issuer);
++function signingControls() {
++  const cached = !!localStorage.getItem(keyName());
++  el("#keys").hidden = false;
++  el("#download").hidden = !cached;
++  el("#lock").hidden = !sessionWallet;
++  el("#external").hidden = !!sessionWallet || !window.ethereum;
++  el("#unlock").hidden = !!sessionWallet;
++  el("#keyStatus").textContent = sessionWallet ?
++    "Signing unlocked for " + issuer + (cached ? ". Keep an encrypted backup and the passphrase separately." : ".") :
++    (cached ? "Unlock the encrypted key saved in this browser." : "Select the encrypted university backup to restore access.");
++  for (const id of ["issue","revoke"]) el("#"+id+" button").disabled = !sessionWallet;
++}
++
++async function activate() {
++  ctx = await authorized();
+   el("#address").textContent = address;
+   el("#issuer").textContent = issuer;
+   el("#relayer").textContent = (await provider.send("eth_accounts", []))[0];
+-  const readOnly = new URLSearchParams(location.search).get("view") === "verify" || (!sessionWallet && !window.ethereum);
+   if (readOnly) {
+     el(".grid").classList.add("employer");
+     el("#issue").closest("section").hidden = true;
+     el("#revoke").closest("section").hidden = true;
+     el("h1").textContent = "Employer verification";
+     el("#details").open = true;
+-  }
++  } else signingControls();
+   refreshHistory = explorer(ctx);
+-  el("#details").hidden = false;
+-  el("#setup").hidden = true;
++  el("#refresh").onclick = () => { void recheck(true); void refreshHistory(); };
++  el("#details").hidden = el(".grid").hidden = false;
++  el("#approval").hidden = el("#setup").hidden = true;
+   el("#network").textContent = "Local Ethereum · " + chainId + " · " + address.slice(0, 8) + "…";
+-  for (const button of document.querySelectorAll("form button")) button.disabled = false;
++  el("#verify button").disabled = false;
++  el("#error").textContent = "";
++}
++
++function pending() {
++  el("#setup").hidden = true;
++  el("#approval").hidden = false;
++  el("#command").textContent = "npm run trust -- " + address + " " + issuer;
++  signingControls();
+ }
+ 
+ async function init() {
+   if (BigInt(await provider.send("eth_chainId", [])) !== chainId) throw new Error("Expected chain 31337.");
+   el("#network").textContent = "Local Ethereum · " + chainId;
+-  const query = new URLSearchParams(location.search);
+-  if (query.has("registry") || query.has("issuer")) {
+-    await activate(query.get("registry"), query.get("issuer"));
++  if (query.has("registry") || query.has("issuer") || readOnly) {
++    address = getAddress(query.get("registry"));
++    issuer = getAddress(query.get("issuer"));
++    if (!readOnly && localStorage.getItem("sec540-pending") === link(address, issuer)) {
++      pending();
++      return;
++    }
++    await activate();
+   } else {
+-    el("#start").disabled = false;
++    for (const item of await directory()) {
++      const a = document.createElement("a");
++      a.href = link(getAddress(item.registry), getAddress(item.issuer));
++      a.textContent = "Resume registry " + item.registry;
++      el("#resume").append(a);
++    }
++    el("#setup").hidden = el("#start").disabled = false;
+   }
+ }
+ init().catch(error => {
+@@ -48,31 +95,83 @@ init().catch(error => {
+   el("#error").textContent = problem(error) + " Check the local lab and the registry link.";
+ });
+ 
+-el("#start").onclick = async () => {
++el("#create").onsubmit = async event => {
++  event.preventDefault();
+   el("#start").disabled = true;
+   el("#error").textContent = "";
++  el("#start").textContent = "Encrypting and deploying…";
+   try {
+-    sessionWallet = Wallet.createRandom();
+-    const { domain } = await deployRegistry(provider, artifact, sessionWallet.address);
+-    await activate(domain.verifyingContract, sessionWallet.address);
+-    history.replaceState(null, "", "?registry=" + domain.verifyingContract + "&issuer=" + issuer);
++    const wallet = Wallet.createRandom();
++    const encrypted = await protect(wallet, el("#password").value, el("#repeat").value);
++    issuer = wallet.address;
++    localStorage.setItem(keyName(), encrypted);
++    const { domain } = await deployRegistry(provider, artifact, issuer);
++    address = domain.verifyingContract;
++    sessionWallet = wallet;
++    localStorage.setItem("sec540-pending", link(address, issuer));
++    history.replaceState(null, "", link(address, issuer));
++    pending();
+   } catch (error) {
+     el("#error").textContent = problem(error);
++  } finally {
++    el("#create").reset();
++    el("#start").textContent = "Deploy demo registry";
+     el("#start").disabled = false;
+   }
+ };
++el("#approved").onclick = async () => {
++  el("#approved").disabled = true;
++  try {
++    await activate();
++    localStorage.removeItem("sec540-pending");
++  } catch (error) { el("#error").textContent = problem(error); }
++  finally { el("#approved").disabled = false; }
++};
++
++el("#download").onclick = () => {
++  const backup = localStorage.getItem(keyName());
++  if (!backup) return signingControls();
++  const a = document.createElement("a");
++  a.href = URL.createObjectURL(new Blob([backup], { type: "application/json" }));
++  a.download = "SEC540-issuer-" + issuer + ".json";
++  a.click();
++  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
++};
++el("#lock").onclick = () => { sessionWallet = undefined; signingControls(); };
++el("#unlock").onsubmit = async event => {
++  event.preventDefault();
++  el("#unlock button").disabled = true;
++  try {
++    const file = el("#backup").files[0];
++    if (file?.size > 16384) throw new Error("Backup too large.");
++    const json = file ? await file.text() : localStorage.getItem(keyName());
++    if (!json) throw new Error("Select the university backup.");
++    const wallet = await recover(json, el("#secret").value, issuer);
++    localStorage.setItem(keyName(), json);
++    sessionWallet = wallet;
++    signingControls();
++    el("#error").textContent = "";
++  } catch (error) { el("#error").textContent = problem(error); }
++  finally { el("#unlock").reset(); el("#unlock button").disabled = false; }
++};
++el("#external").onclick = async () => {
++  try {
++    const wallet = new BrowserProvider(window.ethereum);
++    if ((await wallet.getNetwork()).chainId !== chainId) throw new Error("Select local chain 31337.");
++    const signer = await wallet.getSigner();
++    if (await signer.getAddress() !== issuer) throw new Error("Select the authorized issuer account.");
++    sessionWallet = signer;
++    signingControls();
++    el("#error").textContent = "";
++  } catch (error) { el("#error").textContent = problem(error); }
++};
+ 
+ async function university() {
+-  if (sessionWallet) return sessionWallet;
+-  if (!window.ethereum) throw new Error("This tab is for verification. Use the original issuer tab or open the base URL for a new demo.");
+-  const wallet = new BrowserProvider(window.ethereum);
+-  if ((await wallet.getNetwork()).chainId !== chainId) throw new Error("Select local chain 31337 in your wallet.");
+-  const signer = await wallet.getSigner();
+-  if (await signer.getAddress() !== issuer) throw new Error("Select the authorized issuer account or return to the original demo tab.");
+-  return signer;
++  await authorized();
++  if (readOnly || !sessionWallet) throw new Error("Unlock signing first.");
++  return sessionWallet;
+ }
+ 
+-// Only the signed message is relayed. The disposable demo key never leaves this tab.
+ async function relay(submit, signed) {
+   const relayer = await provider.getSigner(0);
+   const tx = await submit(ctx.registry.connect(relayer), signed);
+@@ -99,7 +198,7 @@ function bind(id, action) {
+       output.dataset.state = "error";
+       output.textContent = problem(error);
+     } finally {
+-      button.disabled = false;
++      button.disabled = !sessionWallet;
+     }
+   };
+ }
+@@ -109,6 +208,7 @@ bind("issue", async data => {
+   const signed = await signIssue(ctx, await university(), await bytes(data));
+   const receipt = await relay(submitIssue, signed);
+   issuedId = signed.record.certId;
++  invalidate();
+   for (const form of ["verify", "revoke"]) {
+     el("#" + form + " input[name=id]").value = issuedId;
+     el("#" + form + " output").textContent = "";
+@@ -119,19 +219,85 @@ bind("issue", async data => {
+     "\nIssued at " + new Date(Number(signed.record.issuedAt) * 1000).toISOString() + "\n" + receipt };
+ });
+ 
+-bind("verify", async data => {
+-  const current = await loadRegistry(provider, artifact.abi, ctx.domain.verifyingContract, issuer);
+-  const { status, hash } = await verifyCertificate(current.registry, data.get("id").trim(), await bytes(data));
+-  void refreshHistory();
+-  return { state: status, text: status + "\nSHA-256 " + hash };
++// Keep only a candidate digest and ID for rechecks. Each edit invalidates
++// pending work so a late RPC response cannot label a different PDF.
++const verifyForm = el("#verify");
++const verdict = verifyForm.querySelector("output");
++let candidate, revision = 0;
++function invalidate() {
++  revision++;
++  candidate = undefined;
++  verdict.dataset.state = verdict.textContent = "";
++}
++function display(state, text) {
++  verdict.dataset.state = state;
++  verdict.textContent = text;
++}
++verifyForm.oninput = invalidate;
++verifyForm.onsubmit = async event => {
++  event.preventDefault();
++  invalidate();
++  const current = revision;
++  try {
++    display("", "Checking…");
++    const data = new FormData(verifyForm);
++    const id = checkId(data.get("id").trim());
++    const hash = docHash(await bytes(data));
++    if (current !== revision) return;
++    candidate = { id, hash };
++    await recheck(true);
++  } catch (error) {
++    if (current === revision) display("error", problem(error));
++  }
++};
++
++async function recheck(force = false) {
++  const item = candidate;
++  if (!item || (item.busy && !force)) return;
++  const current = ++revision;
++  item.busy = true;
++  if (force) display("", "Checking…");
++  const timer = setTimeout(() => {
++    if (current === revision) {
++      revision++;
++      item.busy = false;
++      display("error", "Verification timed out. Awaiting a fresh check.");
++    }
++  }, 6500);
++  try {
++    const trusted = await authorized();
++    const result = await verifyHash(trusted.registry, item.id, item.hash);
++    if (current !== revision) return;
++    const changed = item.blockHash !== result.blockHash;
++    item.blockHash = result.blockHash;
++    if (changed || force || verdict.dataset.state !== result.status) {
++      display(result.status, result.status + "\nChecked at block #" + result.blockNumber + "\nSHA-256 " + result.hash);
++      if (changed) void refreshHistory();
++    }
++  } catch (error) {
++    if (current === revision) display("error", "Verification unavailable. " + problem(error));
++  } finally {
++    clearTimeout(timer);
++    if (current === revision) item.busy = false;
++  }
++}
++setInterval(() => { if (!document.hidden) void recheck(); }, 2500);
++document.addEventListener("visibilitychange", () => {
++  if (document.hidden && candidate) {
++    revision++;
++    candidate.busy = false;
++    display("", "Paused. Rechecking on return…");
++  } else void recheck(true);
+ });
++window.addEventListener("pageshow", () => void recheck(true));
++window.addEventListener("focus", () => void recheck(true));
+ 
+ bind("revoke", async data => {
+   const id = checkId(data.get("id").trim());
+   if (!confirm("Permanently revoke this certificate?\n" + id)) return { text: "Cancelled" };
+   const signed = await signRevoke(ctx, await university(), id);
+   const receipt = await relay(submitRevoke, signed);
+-  el("#verify output").textContent = "";
++  void recheck(true);
+   return { state: "Revoked", text: "Revoked\n" + id + "\nSigned at " + new Date(Number(signed.record.revokedAt)*1000).toISOString() + "\n" + receipt };
+ });
+ 
+diff --git a/evidence/browser-check.txt b/evidence/browser-check.txt
+index e466781..877cebb 100644
+--- a/evidence/browser-check.txt
++++ b/evidence/browser-check.txt
+@@ -1,16 +1,16 @@
++Local Ethereum ready at block 0 · State folder /tmp/tmpinc9ge10
+   ➜  Local:   http://127.0.0.1:5173/
+-Leave this terminal open. Press Ctrl+C to stop the lab and clear the chain.
+-deployed http://127.0.0.1:5173/?registry=0x5FbDB2315678afecb367f032d93F642f64180aa3&issuer=0xF2FD107b7e0Dc2f6c2042deD47c739B3C442e630
+-Issued 0xf9ee14138e72efd6cf06e49aea7cc68d2390a3212b5e47455f940bba69dad6a0
+-original Valid
+-modified Mismatch
+-original NotFound
+-original Valid
+-CLI Valid
+-original Revoked
+-CLI Revoked
+-Explorer, ID filter, historical state and JSON export checked
+-Repeat revocation blocked
+-original Valid
+-original Revoked
+-Injected provider workflow completed using a Hardhat account
++Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.
++Approved local deployment 0x5FbDB2315678afecb367f032d93F642f64180aa3 for issuer 0x5757BDeDaa7BdBDD20273C0Af2622c1bAF7A889C
++Passed approval, issue, reload, lock and backup recovery
++Mismatch Checked at block #2
++NotFound Checked at block #2
++Valid Checked at block #2
++Removed approval and directory outage both cleared Valid. Recovered after reconnect.
++Employer updated automatically and after explorer refresh at block 3
++Mismatch Checked at block #3
++Local Ethereum ready at block 3 · State folder /tmp/tmpinc9ge10
++  ➜  Local:   http://127.0.0.1:5173/
++Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.
++Restored identical registry history, CLI result Revoked
++Restored issuer signed a new transaction at block 4
+diff --git a/evidence/build.txt b/evidence/build.txt
+index fb17fc3..d4e1c7e 100644
+--- a/evidence/build.txt
++++ b/evidence/build.txt
+@@ -13,10 +13,10 @@ Compiled with 0.8.30+commit.73712a01.Emscripten.clang
+ 
+ vite v7.3.8 building client environment for production...
+ transforming...
+-✓ 155 modules transformed.
++✓ 157 modules transformed.
+ rendering chunks...
+ computing gzip size...
+-dist/index.html                   3.87 kB │ gzip:   1.56 kB
+-dist/assets/index-BiRF8GHj.css    4.35 kB │ gzip:   1.61 kB
+-dist/assets/index-CVSRzKW_.js   357.81 kB │ gzip: 137.14 kB
+-✓ built in 6.21s
++dist/index.html                   5.35 kB │ gzip:   1.94 kB
++dist/assets/index-DJ6Psx9b.css    4.71 kB │ gzip:   1.70 kB
++dist/assets/index-fO9VrdO-.js   362.70 kB │ gzip: 138.75 kB
++✓ built in 923ms
+diff --git a/evidence/demo-run.txt b/evidence/demo-run.txt
+index 914a158..90526bc 100644
+--- a/evidence/demo-run.txt
++++ b/evidence/demo-run.txt
+@@ -8,24 +8,24 @@
+ 
+ Compiled with 0.8.30+commit.73712a01.Emscripten.clang
+ Local chain 31337 • Registry 0x5FbDB2315678afecb367f032d93F642f64180aa3
+-Authorized university 0x99897f7ee867D5D747C295B99274120a5Ac0f543
++Authorized university 0x62bCd163b247Ef232C9e820A0BF1b066407e651d
+ Transaction relayer   0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+-Certificate ID 0x3b8ee46d317ab85421750da531ed4c6d2308f0d240913b7eaf7dde8c485d40ea
+-Issue time 2026-12-13T16:27:09.000Z
++Certificate ID 0xb9d1583bda6fc0ebac832da25ba54aec50b4f8cdf6b6b1113940e9fe556bf110
++Issue time 2026-12-19T11:52:31.000Z
+ 
+-Certificate EIP-712 digest 0xceae041cae3345cf6628515b028dd97c47c56e20dfedf25d4f099437716e7bf8
+-Recovered signer 0x99897f7ee867D5D747C295B99274120a5Ac0f543
+-Block 2 hash 0x8169d197d43c896b6a956bd90871ccca00b2650cb4ac80c2e7e01720dcb2df82
+-Transaction 0x798a770c6436351d4ad5b5953b04c6b072cc55f2e3e9449dc461e05d51f6a946 • Gas 75770
++Certificate EIP-712 digest 0xe72211ce69a47a628f98bfc5f9cc2ea4ee7a20a5c1dd966912cb03334d18ef6a
++Recovered signer 0x62bCd163b247Ef232C9e820A0BF1b066407e651d
++Block 2 hash 0x78cd1baa26dd4d0c03e66746366ab44cdfc8ff8b0e6dbdd1fb8896d9c3f2bd59
++Transaction 0xe05ff76f3e434bff8aa138e474e2a4b4c9b303638fca1925da0700845c58cee2 • Gas 75770
+ Original PDF • SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d → Valid
+ Edited PDF • SHA-256 0x5c14b9465b65b2a0e173ce4a82e29cab103f349500119236f8f0950566a8a6da → Mismatch
+ Fresh ID • SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d → NotFound
+ 
+-Revocation EIP-712 digest 0x81dd5b117e468103f1a3188344036878fc1064bf3604986d2663776911021463
+-Recovered signer 0x99897f7ee867D5D747C295B99274120a5Ac0f543
+-Block 3 hash 0x96e865088175aa239b26083cc9b3f7ec418d7d23b42904a3dea32bce4679cdfd
+-Transaction 0x48a052930989b3eef4aa7a8cc654d9d3791cceed0d44182b69b00c5c7e281b35 • Gas 35634
++Revocation EIP-712 digest 0x8506100b8df6c8caf734ba5e4340c80008ed9e08cfc5066fe83fb881d12ef963
++Recovered signer 0x62bCd163b247Ef232C9e820A0BF1b066407e651d
++Block 3 hash 0x396df0e464f440a4c61344584abd21aafdff339cc6a9c7d4623bfe130788faa6
++Transaction 0xd45f8d3b42ef715195dda987ccdd22ebfb5a78b4dc0de8cd54603b8095d5c2d5 • Gas 35622
+ Original PDF after revocation • SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d → Revoked
+-Block 1 RegistryCreated • hash 0x186e7512f0d7c56b46d7b9277808017b243c1b66bd3191aefbf3f01918fb8d6a • parent 0xed926772f816f604623c1ff66a5529161943c2e76b283f3d5803ff05c89e0da1
+-Block 2 Issued • hash 0x8169d197d43c896b6a956bd90871ccca00b2650cb4ac80c2e7e01720dcb2df82 • parent 0x186e7512f0d7c56b46d7b9277808017b243c1b66bd3191aefbf3f01918fb8d6a
+-Block 3 Revoked • hash 0x96e865088175aa239b26083cc9b3f7ec418d7d23b42904a3dea32bce4679cdfd • parent 0x8169d197d43c896b6a956bd90871ccca00b2650cb4ac80c2e7e01720dcb2df82
++Block 1 RegistryCreated • hash 0xa23888166b6bc5b8392838e6a74b2c6a0a9c26cc213913517d03df204314b944 • parent 0xab7d4fdf8430c6b973ca26281e3c5de379ba2638eb68e07d5871f340311c6047
++Block 2 Issued • hash 0x78cd1baa26dd4d0c03e66746366ab44cdfc8ff8b0e6dbdd1fb8896d9c3f2bd59 • parent 0xa23888166b6bc5b8392838e6a74b2c6a0a9c26cc213913517d03df204314b944
++Block 3 Revoked • hash 0x396df0e464f440a4c61344584abd21aafdff339cc6a9c7d4623bfe130788faa6 • parent 0x78cd1baa26dd4d0c03e66746366ab44cdfc8ff8b0e6dbdd1fb8896d9c3f2bd59
+diff --git a/evidence/issuer-check.txt b/evidence/issuer-check.txt
+index 80478fb..cdde926 100644
+--- a/evidence/issuer-check.txt
++++ b/evidence/issuer-check.txt
+@@ -1,17 +1,5 @@
+-  ➜  Local:   http://127.0.0.1:5173/
+-Leave this terminal open. Press Ctrl+C to stop the lab and clear the chain.
+-University 0xFe280F98a2B95d85a5Ee4d7863033c90E621a176
+-Registry 0x5FbDB2315678afecb367f032d93F642f64180aa3
+-Verifier link http://127.0.0.1:5173/?registry=0x5FbDB2315678afecb367f032d93F642f64180aa3&issuer=0xFe280F98a2B95d85a5Ee4d7863033c90E621a176&view=verify
+-Keep this process open to retain signing access. Commands:
+-issue <PDF path> | verify <ID> <PDF path> | revoke <ID> | history | exit
+-Issued 0x0ebef92bb58126576398cab37ec83be39352d87099b4313d1cd5f25e2692a183
+-SHA-256 0x57c0f54cde1dfca5704c2df0a15dddee2e292244d296075af8517f3d2fe0040d issuedAt 1797179247
+-Block 2 transaction 0x1cbde2858a16bdc3bb84355e30e1e01836d61da0ee9857cb2ba405f68d038e7a gas 75770
+-Result Valid
+-Result Mismatch
+-Revoked 0x0ebef92bb58126576398cab37ec83be39352d87099b4313d1cd5f25e2692a183 revokedAt 1797179248
+-Block 3 transaction 0x296a95bdf3613746b3f8909290fd7b6ef784d085f5e78407fbb8551eb4498ee6 gas 35646
+-Result Revoked
+-History matches the CLI and contract
+-Independent employer CLI verified the revocation
++Local Ethereum ready at block 0 · State folder /tmp/tmpembcdiy8
++Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.
++CLI resumed, rejected incorrect password, verified at block 2 and revoked at block 3
++CLI rejected unapproved deployment. Passphrase absent from saved lab files.
++Lab refused a journal with an inconsistent block hash
+diff --git a/evidence/test-run.txt b/evidence/test-run.txt
+index 2f37b18..5de683a 100644
+--- a/evidence/test-run.txt
++++ b/evidence/test-run.txt
+@@ -1,12 +1,3 @@
+-v24.24.0
+-11.21.3
+-sec540-certificate-verifier@1.0.0 /tmp/sec540final/clean
+-├── @openzeppelin/contracts@5.4.0
+-├── ethers@6.17.0
+-├── hardhat@3.22.0
+-├── solc@0.8.30
+-└── vite@7.3.8
+-
+ 
+ > sec540-certificate-verifier@1.0.0 test
+ > npm run compile && node --test
+@@ -16,37 +7,181 @@ sec540-certificate-verifier@1.0.0 /tmp/sec540final/clean
+ > node scripts/compile.js
+ 
+ Compiled with 0.8.30+commit.73712a01.Emscripten.clang
+-✔ Hash the exact PDF bytes, including trailing whitespace (4.732757ms)
+-✔ Random IDs are independent of the file and syntactically checked (1.284168ms)
+-✔ Typed signature recovers issuer only for the signed operation and timestamp (266.03093ms)
+-✔ Synthetic PDFs differ in exactly one byte, grade A versus B (2.203803ms)
+-✔ 01 • Original PDF is Valid after a different account relays issuance (595.367824ms)
+-✔ 02 • Modified grade is Mismatch (28.000377ms)
+-✔ 04 • Unknown ID is NotFound (4.343808ms)
+-✔ 05 • Relayer cannot authorize issuance with its own signature (41.648933ms)
+-✔ 06 • Newly signed replacement under an existing ID is rejected (143.703267ms)
+-✔ 07 • Exact issuance replay is rejected (41.71543ms)
+-✔ 03 • Revoked for matching bytes, Mismatch for a different file (76.147383ms)
+-✔ 08 • A different key cannot revoke a valid record (77.790116ms)
+-✔ 09a • Other contract address rejects both signatures on the same chain (117.245605ms)
+-✔ 09b • Other chain rejects both signatures at the same contract address (169.555728ms)
+-✔ 10 • Repeated revocation and re-issuance after revocation fail (48.403288ms)
+-✔ A Certificate signature cannot serve as a Revocation signature or vice versa (44.218224ms)
+-✔ Changing any signed field invalidates the signature (28.518251ms)
+-✔ Invalid time, empty ID and revoking unknown IDs are rejected (38.264693ms)
+-✔ OpenZeppelin rejects malformed and high-s signatures (12.177302ms)
+-✔ Even a transaction from the authorized address needs a valid signature (122.774352ms)
+-✔ A revocation for another record cannot be substituted (64.488445ms)
+-✔ Verifier refuses a missing registry or unexpected university (38.867246ms)
+-✔ Revocation time is authenticated and constrained to issuance through the current block (82.75909ms)
+-✔ Storage uses Keccak-256 of the raw random ID and preserves the original record (72.731528ms)
+-✔ Explorer checks receipt inclusion, parent blocks, domain, signatures and historical state (215.225724ms)
+-✔ Verification is a read-only call and mines no block (73.208207ms)
+-ℹ tests 26
+-ℹ suites 0
+-ℹ pass 26
+-ℹ fail 0
+-ℹ cancelled 0
+-ℹ skipped 0
+-ℹ todo 0
+-ℹ duration_ms 2939.268545
++TAP version 13
++# Subtest: Hash the exact PDF bytes, including trailing whitespace
++ok 1 - Hash the exact PDF bytes, including trailing whitespace
++  ---
++  duration_ms: 2.070913
++  type: 'test'
++  ...
++# Subtest: Random IDs are independent of the file and syntactically checked
++ok 2 - Random IDs are independent of the file and syntactically checked
++  ---
++  duration_ms: 0.820716
++  type: 'test'
++  ...
++# Subtest: Typed signature recovers issuer only for the signed operation and timestamp
++ok 3 - Typed signature recovers issuer only for the signed operation and timestamp
++  ---
++  duration_ms: 78.929472
++  type: 'test'
++  ...
++# Subtest: Synthetic PDFs differ in exactly one byte, grade A versus B
++ok 4 - Synthetic PDFs differ in exactly one byte, grade A versus B
++  ---
++  duration_ms: 0.293862
++  type: 'test'
++  ...
++# Subtest: An otherwise consistent registry link needs independent operator approval
++ok 5 - An otherwise consistent registry link needs independent operator approval
++  ---
++  duration_ms: 528.274409
++  type: 'test'
++  ...
++# Subtest: Encrypted backup restores only the correct issuer with the correct password
++ok 6 - Encrypted backup restores only the correct issuer with the correct password
++  ---
++  duration_ms: 2255.937829
++  type: 'test'
++  ...
++# Subtest: 01 • Original PDF is Valid after a different account relays issuance
++ok 7 - 01 • Original PDF is Valid after a different account relays issuance
++  ---
++  duration_ms: 428.570036
++  type: 'test'
++  ...
++# Subtest: 02 • Modified grade is Mismatch
++ok 8 - 02 • Modified grade is Mismatch
++  ---
++  duration_ms: 23.285124
++  type: 'test'
++  ...
++# Subtest: 04 • Unknown ID is NotFound
++ok 9 - 04 • Unknown ID is NotFound
++  ---
++  duration_ms: 5.763203
++  type: 'test'
++  ...
++# Subtest: 05 • Relayer cannot authorize issuance with its own signature
++ok 10 - 05 • Relayer cannot authorize issuance with its own signature
++  ---
++  duration_ms: 15.440579
++  type: 'test'
++  ...
++# Subtest: 06 • Newly signed replacement under an existing ID is rejected
++ok 11 - 06 • Newly signed replacement under an existing ID is rejected
++  ---
++  duration_ms: 21.564281
++  type: 'test'
++  ...
++# Subtest: 07 • Exact issuance replay is rejected
++ok 12 - 07 • Exact issuance replay is rejected
++  ---
++  duration_ms: 15.751689
++  type: 'test'
++  ...
++# Subtest: 03 • Revoked for matching bytes, Mismatch for a different file
++ok 13 - 03 • Revoked for matching bytes, Mismatch for a different file
++  ---
++  duration_ms: 38.098681
++  type: 'test'
++  ...
++# Subtest: 08 • A different key cannot revoke a valid record
++ok 14 - 08 • A different key cannot revoke a valid record
++  ---
++  duration_ms: 30.19975
++  type: 'test'
++  ...
++# Subtest: 09a • Other contract address rejects both signatures on the same chain
++ok 15 - 09a • Other contract address rejects both signatures on the same chain
++  ---
++  duration_ms: 72.516419
++  type: 'test'
++  ...
++# Subtest: 09b • Other chain rejects both signatures at the same contract address
++ok 16 - 09b • Other chain rejects both signatures at the same contract address
++  ---
++  duration_ms: 108.155833
++  type: 'test'
++  ...
++# Subtest: 10 • Repeated revocation and re-issuance after revocation fail
++ok 17 - 10 • Repeated revocation and re-issuance after revocation fail
++  ---
++  duration_ms: 29.034566
++  type: 'test'
++  ...
++# Subtest: A Certificate signature cannot serve as a Revocation signature or vice versa
++ok 18 - A Certificate signature cannot serve as a Revocation signature or vice versa
++  ---
++  duration_ms: 21.767992
++  type: 'test'
++  ...
++# Subtest: Changing any signed field invalidates the signature
++ok 19 - Changing any signed field invalidates the signature
++  ---
++  duration_ms: 11.592884
++  type: 'test'
++  ...
++# Subtest: Invalid time, empty ID and revoking unknown IDs are rejected
++ok 20 - Invalid time, empty ID and revoking unknown IDs are rejected
++  ---
++  duration_ms: 14.731389
++  type: 'test'
++  ...
++# Subtest: OpenZeppelin rejects malformed and high-s signatures
++ok 21 - OpenZeppelin rejects malformed and high-s signatures
++  ---
++  duration_ms: 10.911267
++  type: 'test'
++  ...
++# Subtest: Even a transaction from the authorized address needs a valid signature
++ok 22 - Even a transaction from the authorized address needs a valid signature
++  ---
++  duration_ms: 59.871909
++  type: 'test'
++  ...
++# Subtest: A revocation for another record cannot be substituted
++ok 23 - A revocation for another record cannot be substituted
++  ---
++  duration_ms: 29.570472
++  type: 'test'
++  ...
++# Subtest: Verifier refuses a missing registry or unexpected university
++ok 24 - Verifier refuses a missing registry or unexpected university
++  ---
++  duration_ms: 17.76222
++  type: 'test'
++  ...
++# Subtest: Revocation time is authenticated and constrained to issuance through the current block
++ok 25 - Revocation time is authenticated and constrained to issuance through the current block
++  ---
++  duration_ms: 27.829629
++  type: 'test'
++  ...
++# Subtest: Storage uses Keccak-256 of the raw random ID and preserves the original record
++ok 26 - Storage uses Keccak-256 of the raw random ID and preserves the original record
++  ---
++  duration_ms: 30.221752
++  type: 'test'
++  ...
++# Subtest: Explorer checks receipt inclusion, parent blocks, domain, signatures and historical state
++ok 27 - Explorer checks receipt inclusion, parent blocks, domain, signatures and historical state
++  ---
++  duration_ms: 73.474476
++  type: 'test'
++  ...
++# Subtest: Verification is a read-only call and mines no block
++ok 28 - Verification is a read-only call and mines no block
++  ---
++  duration_ms: 19.088515
++  type: 'test'
++  ...
++1..28
++# tests 28
++# suites 0
++# pass 28
++# fail 0
++# cancelled 0
++# skipped 0
++# todo 0
++# duration_ms 3032.163051
+diff --git a/index.html b/index.html
+index b731b6c..9e1085f 100644
+--- a/index.html
++++ b/index.html
+@@ -17,19 +17,45 @@
+ <main class="wrap">
+   <h1>Certificate registry</h1>
+   <p class="intro">Check a PDF against the university’s signed record on local Ethereum.</p>
+-  <section id="setup">
+-    <div><h2>Start a classroom session</h2>
+-    <p>A temporary issuer key stays in this tab. Reloading the page ends your signing session.</p></div>
+-    <button id="start" disabled>Deploy demo registry</button>
++  <section id="setup" hidden>
++    <div><h2>University setup</h2>
++      <p id="resume"></p>
++      <p>Create a new registry with a unique passphrase. Save the encrypted backup separately. Use synthetic certificates only.</p>
++      <form id="create">
++        <label>New passphrase<input type="password" minlength="12" id="password" required autocomplete="new-password" placeholder="At least 12 characters"></label>
++        <label>Confirm passphrase<input type="password" id="repeat" required autocomplete="new-password"></label>
++        <button id="start" disabled>Deploy demo registry</button>
++      </form>
++    </div>
++  </section>
++  <section id="approval" hidden>
++    <h2>Approve your deployment</h2>
++    <p>University operator only. Check both addresses against this new deployment. In a second terminal in the project folder, run the command below. Never approve addresses supplied by a certificate holder.</p>
++    <pre id="command"></pre>
++    <button id="approved">Check approval</button>
++  </section>
++  <section id="keys" hidden>
++    <h2>University signing key</h2>
++    <p id="keyStatus" role="status"></p>
++    <form id="unlock">
++      <label>Passphrase<input type="password" id="secret" required autocomplete="current-password"></label>
++      <label>Encrypted backup, if needed<input type="file" id="backup" accept=".json"></label>
++      <button>Unlock signing</button>
++    </form>
++    <div class="tools">
++      <button id="download" class="light" hidden>Save encrypted backup</button>
++      <button id="lock" class="light" hidden>Lock signing</button>
++      <button id="external" class="light" hidden>Use connected wallet</button>
++    </div>
+   </section>
+   <p id="error" role="alert"></p>
+   <details id="details" hidden>
+     <summary>Registry details</summary>
+     <dl><dt>Registry</dt><dd id="address"></dd><dt>Issuer</dt><dd id="issuer"></dd><dt>Relayer</dt><dd id="relayer"></dd></dl>
+-    <p>Confirm the registry and issuer addresses with the university before relying on a result.</p>
++    <p>The local operator approved this deployment. Use the university’s trusted app and confirm both addresses independently.</p>
+     <button id="copyLink" class="light">Copy verifier link</button>
+   </details>
+-  <div class="grid">
++  <div class="grid" hidden>
+     <section>
+       <div class="tag">University</div>
+       <h2>Issue a certificate</h2>
+@@ -44,7 +70,7 @@
+     <section>
+       <div class="tag">Employer</div>
+       <h2>Verify a certificate</h2>
+-      <p>Only the ID and the locally computed hash go to the node.</p>
++      <p>The PDF stays local. This tab rechecks the ID and hash every few seconds while open.</p>
+       <form id="verify">
+         <label>Certificate ID<input name="id" required placeholder="0x…" spellcheck="false" autocomplete="off"></label>
+         <label>PDF to check<input type="file" name="pdf" required accept=".pdf,application/pdf"></label>
+diff --git a/integration/browser.py b/integration/browser.py
+new file mode 100644
+index 0000000..941bf48
+--- /dev/null
++++ b/integration/browser.py
+@@ -0,0 +1,163 @@
++"""Run after npm run compile with ports 5173 and 8545 free. Uses an isolated state folder."""
++from contextlib import contextmanager
++import json
++import os
++from pathlib import Path
++import secrets
++import subprocess
++from tempfile import TemporaryDirectory
++import time
++from urllib.request import Request, urlopen
++from playwright.sync_api import sync_playwright
++
++base = 'http://127.0.0.1:5173/'
++rpc_url = 'http://127.0.0.1:8545'
++
++def height():
++    data = dict(jsonrpc='2.0', method='eth_blockNumber', params=[], id=1)
++    req = Request(rpc_url, data=json.dumps(data).encode(), headers={'Content-Type':'application/json'})
++    return int(json.load(urlopen(req, timeout=3))['result'], 16)
++
++@contextmanager
++def lab():
++    process = subprocess.Popen(['node', 'scripts/lab.js'])
++    try:
++        for _ in range(150):
++            assert process.poll() is None, "Lab exited. Check ports and journal."
++            try:
++                urlopen(base+'trusted-registries.json', timeout=1).close()
++                break
++            except OSError:
++                time.sleep(.1)
++        else:
++            raise TimeoutError("Lab did not start")
++        yield
++    finally:
++        if process.poll() is None:
++            process.terminate()
++        process.wait(timeout=15)
++
++def run(browser, temp):
++    context = browser.new_context(permissions=['clipboard-write','clipboard-read'])
++    context.set_default_timeout(30000)
++    password = secrets.token_urlsafe(24)
++    page = context.new_page()
++    backup = Path(temp)/'backup.json'
++    with lab():
++        page.goto(base)
++        page.fill('#password', password)
++        page.fill('#repeat', password)
++        page.click('#start')
++        page.wait_for_selector('#approval')
++        url = page.url
++        _, _, _, _, registry, issuer = page.inner_text('#command').split()
++        with page.expect_download() as out:
++            page.click('#download')
++        out.value.save_as(backup)
++        assert password not in backup.read_text()
++        employer = context.new_page()
++        employer.goto(url+'&view=verify')
++        employer.locator('#error').filter(has_text='Unapproved').wait_for()
++        assert employer.locator('#verify').is_hidden()
++        subprocess.run(['node','scripts/trust.js',registry,issuer],check=True)
++        page.click('#approved')
++        page.click('#details summary')
++        page.click('#copyLink')
++        page.wait_for_function("document.querySelector('#copyLink').textContent==='Copied'")
++        link = page.evaluate('navigator.clipboard.readText()')
++        assert 'view=verify' in link
++        page.set_input_files('#issue input','fixtures/original.pdf')
++        page.click('#issue button')
++        page.locator('#issue output').filter(has_text='Issued at').wait_for()
++        cert = page.input_value('#verify input[name=id]')
++        assert height() == 2
++        page.reload()
++        page.fill('#secret', password)
++        page.click('#unlock button')
++        page.wait_for_selector('#lock')
++        page.click('#lock')
++        page.evaluate("localStorage.clear()")
++        page.reload()
++        page.set_input_files('#backup', backup)
++        page.fill('#secret', password)
++        page.click('#unlock button')
++        page.wait_for_selector('#lock')
++        print("Passed approval, issue, reload, lock and backup recovery")
++        employer.goto(link)
++        employer.wait_for_selector('#details')
++        assert employer.locator('#issue').is_hidden() and employer.locator('#revoke').is_hidden()
++        def verify(pdf, expected, cid=cert):
++            employer.fill('#verify input[name=id]',cid)
++            employer.set_input_files('#verify input[name=pdf]',f'fixtures/{pdf}.pdf')
++            employer.click('#verify button')
++            employer.locator('#verify output').filter(has_text=expected).wait_for()
++            result = employer.locator('#verify output').inner_text().splitlines()
++            assert result[0] == expected and result[1] == f'Checked at block #{height()}'
++            print(*result[:2])
++        verify('modified','Mismatch')
++        verify('original','NotFound','0x'+secrets.token_hex(32))
++        verify('original','Valid')
++        assert height() == 2
++        # Approval changes and outages must clear a previously successful result.
++        directory = Path(temp)/'trusted-registries.json'
++        approved = directory.read_text()
++        directory.write_text('[]')
++        employer.click('#refresh')
++        employer.locator('#verify output').filter(has_text='Unapproved').wait_for()
++        directory.write_text(approved)
++        employer.locator('#verify output').filter(has_text='Valid').wait_for(timeout=10000)
++        employer.route('**/trusted-registries.json', lambda route: route.abort())
++        employer.click('#refresh')
++        employer.locator('#verify output').filter(has_text='Verification unavailable').wait_for()
++        employer.unroute('**/trusted-registries.json')
++        employer.click('#refresh')
++        employer.locator('#verify output').filter(has_text='Valid').wait_for()
++        print("Removed approval and directory outage both cleared Valid. Recovered after reconnect.")
++        page.on('dialog',lambda d:d.accept())
++        page.fill('#revoke input',cert)
++        page.click('#revoke button')
++        page.locator('#revoke output').filter(has_text='Gas used').wait_for()
++        assert height() == 3
++        employer.bring_to_front()
++        employer.locator('#verify output').filter(has_text='Revoked').wait_for(timeout=10000)
++        employer.click('#refresh')
++        employer.locator('#events summary').filter(has_text='Revoked').wait_for()
++        employer.locator('#verify output').filter(has_text='Revoked').wait_for()
++        assert 'Checked at block #3' in employer.inner_text('#verify output')
++        print("Employer updated automatically and after explorer refresh at block",height())
++        with employer.expect_download() as out:
++            employer.click('#export')
++        data=json.loads(Path(out.value.path()).read_text())
++        assert data['rows'][1]['blockHash']==data['rows'][2]['parentHash']
++        assert data['issuer']==data['rows'][1]['signer']!=data['rows'][1]['relayer']
++        verify('modified','Mismatch')
++        employer.fill('#verify input[name=id]', '0x')
++        employer.wait_for_timeout(3000)
++        assert not employer.inner_text('#verify output')
++        page.close()
++        employer.close()
++    with lab():
++        assert height() == 3
++        history = json.loads(subprocess.check_output(['node','scripts/history.js',registry,issuer],text=True))
++        assert data == history
++        result = subprocess.check_output(['node','scripts/verify.js',registry,issuer,cert,'fixtures/original.pdf'],text=True)
++        assert result.splitlines()[-1] == 'Revoked'
++        print("Restored identical registry history, CLI result",result.splitlines()[-1])
++        page = context.new_page()
++        page.goto(url)
++        page.fill('#secret', password)
++        page.click('#unlock button')
++        page.set_input_files('#issue input','fixtures/modified.pdf')
++        page.click('#issue button')
++        page.locator('#issue output').filter(has_text='Issued at').wait_for()
++        assert height() == 4
++        print("Restored issuer signed a new transaction at block",height())
++        context.close()
++
++with TemporaryDirectory() as temp, sync_playwright() as playwright:
++    os.environ['SEC540_HOME'] = temp
++    browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
++    try:
++        run(browser, temp)
++    finally:
++        browser.close()
+diff --git a/integration/issuer.py b/integration/issuer.py
+new file mode 100644
+index 0000000..6b9c674
+--- /dev/null
++++ b/integration/issuer.py
+@@ -0,0 +1,60 @@
++"""Exercise CLI password handling, resumed signing, directory checks and journal validation."""
++import json
++import os
++from pathlib import Path
++import re
++import secrets
++import subprocess
++import tempfile
++import time
++from urllib.request import urlopen, Request
++
++with tempfile.TemporaryDirectory() as temp:
++    os.environ['SEC540_HOME'] = temp
++    password = secrets.token_urlsafe(24)
++    def issuer(*commands, success=True):
++        result = subprocess.run(['node','scripts/issuer.js'], input='\n'.join(commands)+'\n',
++                                capture_output=True, text=True, timeout=25)
++        assert password not in result.stdout + result.stderr
++        assert (result.returncode == 0) == success, result.stderr
++        assert 'Command failed' not in result.stderr, result.stderr
++        return result.stdout
++
++    command = ['node', 'scripts/lab.js', '--chain-only']
++    lab = subprocess.Popen(command)
++    try:
++        for _ in range(100):
++            assert lab.poll() is None
++            try:
++                req = Request('http://127.0.0.1:8545', data=json.dumps(dict(id=1,jsonrpc="2.0",method="eth_chainId",params=[])).encode(),
++                              headers={'Content-Type':'application/json'})
++                assert int(json.load(urlopen(req,timeout=2))['result'],16)==31337
++                break
++            except OSError:
++                time.sleep(.1)
++        else:
++            raise TimeoutError('Node failed to start')
++        first = issuer(password, password, 'issue fixtures/original.pdf', 'exit')
++        cert = re.search(r'Issued (0x[0-9a-f]{64})',first).group(1)
++        issuer(password+'x', 'exit', success=False)
++        again = issuer(password, f'verify {cert} fixtures/original.pdf', f'revoke {cert}',
++                       f'verify {cert} fixtures/original.pdf', 'exit')
++        assert 'Result Valid at block 2' in again and 'Result Revoked at block 3' in again
++        print('CLI resumed, rejected incorrect password, verified at block 2 and revoked at block 3')
++        record = json.loads((Path(temp)/'issuer.json').read_text())
++        (Path(temp)/'trusted-registries.json').write_text('[]')
++        result = subprocess.run(['node','scripts/verify.js',record['registry'],record['issuer'],cert,'fixtures/original.pdf'],
++                                capture_output=True,text=True,timeout=10)
++        assert result.returncode and 'Unapproved' in result.stderr
++        assert all(password not in path.read_text() for path in Path(temp).glob('*.json'))
++        print('CLI rejected unapproved deployment. Passphrase absent from saved lab files.')
++    finally:
++        lab.terminate()
++        lab.wait(timeout=15)
++    journal = Path(temp)/'chain.json'
++    data = json.loads(journal.read_text())
++    data['blocks'][-1]['hash'] = secrets.token_hex(32)
++    journal.write_text(json.dumps(data))
++    result = subprocess.run(command, capture_output=True, text=True, timeout=15)
++    assert result.returncode and 'Cannot restore block 3' in result.stderr
++    print('Lab refused a journal with an inconsistent block hash')
+diff --git a/package-lock.json b/package-lock.json
+index 86aa9ec..63762f4 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -16,7 +16,7 @@
+         "vite": "7.3.8"
+       },
+       "engines": {
+-        "node": ">=24.0.0 <25"
++        "node": ">=22.13.0 <23 || >=24.0.0 <25"
+       }
+     },
+     "node_modules/@adraffy/ens-normalize": {
+diff --git a/package.json b/package.json
+index 6544259..1ef5ff8 100644
+--- a/package.json
++++ b/package.json
+@@ -4,7 +4,7 @@
+   "description": "SEC 540 local academic certificate registry",
+   "scripts": {
+     "compile": "node scripts/compile.js",
+-    "chain": "hardhat node --network hardhatMainnet --hostname 127.0.0.1",
++    "chain": "node scripts/lab.js --chain-only",
+     "deploy": "npm run compile && node scripts/deploy.js",
+     "dev": "vite --host 127.0.0.1 --strictPort",
+     "build": "vite build",
+@@ -16,7 +16,8 @@
+     "prebuild": "npm run compile",
+     "issuer": "node scripts/issuer.js",
+     "history": "node scripts/history.js",
+-    "start": "npm run lab"
++    "start": "npm run lab",
++    "trust": "node scripts/trust.js"
+   },
+   "keywords": [],
+   "author": "",
+@@ -31,6 +32,6 @@
+   },
+   "private": true,
+   "engines": {
+-    "node": ">=24.0.0 <25"
++    "node": ">=22.13.0 <23 || >=24.0.0 <25"
+   }
+ }
+diff --git a/scripts/chain.js b/scripts/chain.js
+new file mode 100644
+index 0000000..a177a35
+--- /dev/null
++++ b/scripts/chain.js
+@@ -0,0 +1,100 @@
++import { Transaction, toBeHex } from "ethers";
++import { hooks, network } from "hardhat";
++import { existsSync, readFileSync } from "node:fs";
++import { join } from "node:path";
++import { initState, stateDir, save } from "./state.js";
++
++// Hardhat's simulated EVM is volatile. Rebuild the same auto-mined blocks
++// before accepting RPC traffic. The journal contains public transactions only.
++export async function persistentNode() {
++  initState();
++  const file = join(stateDir, "chain.json");
++  const fresh = !existsSync(file);
++  const journal = fresh ? {
++    version: 1, initialDate: new Date(Math.floor(Date.now()/1000)*1000).toISOString(), blocks: []
++  } : JSON.parse(readFileSync(file, "utf8"));
++  if (journal.version !== 1 || !Array.isArray(journal.blocks)) throw new Error("Invalid lab journal.");
++  let provider;
++  hooks.registerHandlers("network", {
++    async newConnection(context, next) {
++      const connection = await next(context);
++      provider = connection.provider;
++      return connection;
++    }
++  });
++  const node = await network.createServer({
++    network: "hardhatMainnet",
++    override: { initialDate: journal.initialDate, throwOnTransactionFailures: false }
++  }, "127.0.0.1", 8545);
++  const rpc = (method, ...params) => provider.request({ method, params });
++  const head = () => rpc("eth_getBlockByNumber", "latest", false);
++  const genesis = (await head()).hash;
++  if (fresh) journal.genesis = genesis;
++  if (journal.genesis !== genesis) throw new Error("Genesis mismatch. Check the lab version and backup.");
++  for (const [i, entry] of journal.blocks.entries()) {
++    await rpc("evm_setNextBlockTimestamp", Number(entry.timestamp));
++    const hash = await rpc("eth_sendRawTransaction", entry.raw);
++    const block = await head();
++    if (hash !== entry.tx || block.hash !== entry.hash || Number(block.number) !== i+1) {
++      throw new Error("Cannot restore block " + (i+1) + ". Check the journal and Hardhat version.");
++    }
++  }
++  let queue = Promise.resolve(), failed = false;
++  const relayer = (await rpc("eth_accounts"))[0].toLowerCase();
++  const reads = /^(eth_(get\w+|accounts|blockNumber|call|chainId|estimateGas|feeHistory|gasPrice|maxPriorityFeePerGas|syncing)|net_version|web3_clientVersion)$/;
++  hooks.registerHandlers("network", {
++    async onRequest(context, connection, req, next) {
++      if (failed) throw new Error("Journal unavailable. Stop and restore the lab.");
++      if (reads.test(req.method)) return next(context, connection, req);
++      // The clients always use Hardhat account 0 and standard, non-blob transactions.
++      // No administrative resets, impersonation or manual mining on the journaled RPC.
++      const txRequest = req.params?.[0];
++      if (req.method !== "eth_sendTransaction" || txRequest?.from?.toLowerCase() !== relayer ||
++          ![0, 1, 2].includes(Number(txRequest.type ?? 2)) || txRequest.authorizationList ||
++          txRequest.blobVersionedHashes || txRequest.blobs) {
++        throw new Error("Unsupported RPC method or transaction for this persistent lab.");
++      }
++      // Serialize auto-mining and commit the block before acknowledging a write.
++      const task = queue.then(async () => {
++        if (failed) throw new Error("Journal unavailable.");
++        const response = await next(context, connection, req);
++        if (response.error) return response;
++        const tx = response.result;
++        try {
++          const block = await head();
++          if (Number(block.number) !== journal.blocks.length + 1 || block.transactions[0] !== tx) {
++            throw new Error("Expected one auto-mined transaction.");
++          }
++          const raw = serialize(await rpc("eth_getTransactionByHash", tx));
++          journal.blocks.push({ tx, raw, timestamp: block.timestamp, hash: block.hash });
++          save(file, journal);
++          return response;
++        } catch (error) {
++          failed = true;
++          console.error("Lab halted. Could not persist a block.", error.message);
++          throw error;
++        }
++      });
++      queue = task.catch(() => {});
++      return task;
++    }
++  });
++  await node.listen();
++  if (fresh) save(file, journal);
++  console.log("Local Ethereum ready at block", journal.blocks.length, "· State folder", stateDir);
++  return { async close() { await node.close(); await queue; } };
++}
++
++function serialize(tx) {
++  const type = Number(tx.type);
++  const signed = Transaction.from({
++    type, chainId: BigInt(tx.chainId ?? 31337), nonce: Number(tx.nonce), gasLimit: tx.gas,
++    to: tx.to, value: tx.value, data: tx.input,
++    ...(type < 2 ? { gasPrice: tx.gasPrice } :
++      { maxFeePerGas: tx.maxFeePerGas, maxPriorityFeePerGas: tx.maxPriorityFeePerGas }),
++    ...(type ? { accessList: tx.accessList } : {}),
++    signature: { r: toBeHex(tx.r, 32), s: toBeHex(tx.s, 32), v: Number(tx.v) }
++  });
++  if (signed.hash !== tx.hash) throw new Error("Transaction encoding mismatch.");
++  return signed.serialized;
++}
+diff --git a/scripts/compile.js b/scripts/compile.js
+index 2db87e2..e903cf4 100644
+--- a/scripts/compile.js
++++ b/scripts/compile.js
+@@ -1,4 +1,4 @@
+-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
++import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+ import solc from "solc";
+ 
+ const sourceName = "CertRegistry.sol";
+@@ -23,9 +23,11 @@ for (const diagnostic of output.errors ?? []) console.error(diagnostic.formatted
+ if (output.errors?.some(({ severity }) => severity === "error")) process.exit(1);
+ const contract = output.contracts[sourceName].CertRegistry;
+ mkdirSync("build", { recursive: true });
+-writeFileSync("build/CertRegistry.json", JSON.stringify({
++const file = "build/CertRegistry.json";
++const compiled = JSON.stringify({
+   abi: contract.abi,
+   bytecode: "0x" + contract.evm.bytecode.object,
+   compiler: solc.version(),
+-}, null, 2));
++}, null, 2);
++if (!existsSync(file) || readFileSync(file, "utf8") !== compiled) writeFileSync(file, compiled);
+ console.log("Compiled with " + solc.version());
+diff --git a/scripts/deploy.js b/scripts/deploy.js
+index e4f7426..e7d7117 100644
+--- a/scripts/deploy.js
++++ b/scripts/deploy.js
+@@ -1,3 +1,4 @@
++import { approve } from "./directory.js";
+ import { getAddress, JsonRpcProvider } from "ethers";
+ import { deploy } from "./local.js";
+ import { chainId, rpcUrl } from "../shared/certificate.js";
+@@ -8,6 +9,7 @@ const provider = new JsonRpcProvider(rpcUrl);
+ try {
+   if ((await provider.getNetwork()).chainId !== chainId) throw new Error("Expected local chain 31337.");
+   const { domain } = await deploy(provider, issuer);
++  await approve(provider, domain.verifyingContract, issuer);
+   console.log("Registry and issuer link for the local app");
+   console.log("http://127.0.0.1:5173/?registry=" + domain.verifyingContract + "&issuer=" + issuer);
+ } finally {
+diff --git a/scripts/directory.js b/scripts/directory.js
+new file mode 100644
+index 0000000..b752a8f
+--- /dev/null
++++ b/scripts/directory.js
+@@ -0,0 +1,23 @@
++import { existsSync, readFileSync } from "node:fs";
++import { join } from "node:path";
++import { initState, save, stateDir } from "./state.js";
++import { inspectDeployment, trustedRegistry } from "../shared/trust.js";
++import { artifact } from "./local.js";
++const path = join(stateDir, "trusted-registries.json");
++export function directory() {
++  if (!existsSync(path)) return [];
++  const entries = JSON.parse(readFileSync(path, "utf8"));
++  if (!Array.isArray(entries)) throw new Error("Invalid registry directory.");
++  return entries;
++}
++export async function approve(provider, registry, issuer) {
++  initState();
++  const entry = await inspectDeployment(provider, artifact(), registry, issuer);
++  const current = directory();
++  const old = current.find(item => item.registry === entry.registry);
++  if (old && old.deploymentHash !== entry.deploymentHash) throw new Error("Conflicting deployment. Check the lab backup.");
++  save(path, [entry, ...current.filter(item => item.registry !== entry.registry)]);
++}
++export function openRegistry(provider, registry, issuer) {
++  return trustedRegistry(provider, artifact().abi, registry, issuer, directory());
++}
+diff --git a/scripts/history.js b/scripts/history.js
+index b5ea33a..08d63bb 100644
+--- a/scripts/history.js
++++ b/scripts/history.js
+@@ -1,13 +1,13 @@
+ import { JsonRpcProvider } from "ethers";
+-import { artifact } from "./local.js";
+-import { rpcUrl, loadRegistry } from "../shared/certificate.js";
++import { openRegistry } from "./directory.js";
++import { rpcUrl } from "../shared/certificate.js";
+ import { ledger } from "../shared/ledger.js";
+ 
+ const [address, issuer] = process.argv.slice(2);
+ if (!issuer) throw new Error("Usage: npm run history -- <registry> <issuer>");
+ const provider = new JsonRpcProvider(rpcUrl);
+ try {
+-  const ctx = await loadRegistry(provider, artifact().abi, address, issuer);
++  const ctx = await openRegistry(provider, address, issuer);
+   console.log(JSON.stringify(await ledger(ctx),null,2));
+ } finally {
+   provider.destroy();
+diff --git a/scripts/issuer.js b/scripts/issuer.js
+index d03c4d8..da6ff35 100644
+--- a/scripts/issuer.js
++++ b/scripts/issuer.js
+@@ -1,31 +1,74 @@
+ import { createInterface } from "node:readline";
+-import { readFileSync } from "node:fs";
++import { existsSync, readFileSync } from "node:fs";
++import { Writable } from "node:stream";
++import { join } from "node:path";
+ import { JsonRpcProvider, Wallet } from "ethers";
+ import { deploy } from "./local.js";
++import { approve, openRegistry } from "./directory.js";
++import { initState, save, stateDir } from "./state.js";
++import { protect, recover } from "../shared/keys.js";
+ import { chainId, rpcUrl, signIssue, signRevoke, submitIssue, submitRevoke, verifyCertificate } from "../shared/certificate.js";
+ import { ledger } from "../shared/ledger.js";
+ 
+ const provider = new JsonRpcProvider(rpcUrl, undefined, {cacheTimeout:-1});
+ const help = "issue <PDF path> | verify <ID> <PDF path> | revoke <ID> | history | exit";
+ const pdf = path => readFileSync(path.replace(/^"(.+)"$/, "$1"));
+-async function run() {
+-  if ((await provider.getNetwork()).chainId !== chainId) throw new Error("Expected chain 31337.");
+-  // Keep this wallet off the RPC node. Only the local relayer pays for transactions.
++
++// No passphrase in shell arguments, environment, terminal echo or command history.
++let muted = true;
++const output = new Writable({
++  write(chunk, encoding, done) {
++    if (!muted) process.stdout.write(chunk);
++    done();
++  }
++});
++const input = createInterface({
++  input: process.stdin, output, terminal: !!process.stdin.isTTY, historySize: 0, crlfDelay: Infinity
++});
++const lines = input[Symbol.asyncIterator]();
++async function secret(prompt) {
++  process.stdout.write(prompt);
++  const line = await lines.next();
++  process.stdout.write("\n");
++  if (line.done) throw new Error("Passphrase required.");
++  return line.value;
++}
++
++async function account() {
++  initState();
++  const file = join(stateDir, "issuer.json");
++  if (existsSync(file)) {
++    const { registry, issuer, encrypted } = JSON.parse(readFileSync(file, "utf8"));
++    const ctx = await openRegistry(provider, registry, issuer);
++    const signer = await recover(JSON.stringify(encrypted), await secret("Unlock passphrase: "), issuer);
++    return { ctx, signer };
++  }
+   const signer = Wallet.createRandom();
++  const encrypted = await protect(signer, await secret("New passphrase (12+ characters): "), await secret("Repeat passphrase: "));
+   const ctx = await deploy(provider, signer.address);
+-  const registry = ctx.registry;
++  const registry = ctx.domain.verifyingContract;
++  save(file, { registry, issuer: signer.address, encrypted: JSON.parse(encrypted) });
++  await approve(provider, registry, signer.address);
++  console.log("Back up the encrypted issuer file separately:", file);
++  return { ctx, signer };
++}
++
++async function run() {
++  if ((await provider.getNetwork()).chainId !== chainId) throw new Error("Expected chain 31337.");
++  const { ctx, signer } = await account();
++  muted = false;
++  const registry = ctx.registry.connect(await provider.getSigner(0));
+   console.log("University", signer.address);
+   console.log("Registry", ctx.domain.verifyingContract);
+   console.log("Verifier link http://127.0.0.1:5173/?registry=" + ctx.domain.verifyingContract + "&issuer=" + signer.address + "&view=verify");
+-  console.log("Keep this process open to retain signing access. Commands:");
+   console.log(help);
+-  const input = createInterface({input:process.stdin, output:process.stdout, crlfDelay:Infinity});
+   input.setPrompt("issuer> ");
+   if (process.stdin.isTTY) input.prompt();
+-  for await (const line of input) {
++  for await (const line of lines) {
+     const [command, ...parts] = line.trim().split(/\s+/);
+     try {
+       if (command === "exit") break;
++      await openRegistry(provider, ctx.domain.verifyingContract, signer.address);
+       if (command === "issue" && parts.length) {
+         const signed = await signIssue(ctx,signer,pdf(parts.join(" ")));
+         const receipt = await (await submitIssue(registry,signed)).wait();
+@@ -39,7 +82,7 @@ async function run() {
+         console.log("Block",receipt.blockNumber,"transaction",receipt.hash,"gas",String(receipt.gasUsed));
+       } else if (command === "verify" && parts.length >= 2) {
+         const result = await verifyCertificate(registry, parts.shift(), pdf(parts.join(" ")));
+-        console.log("Result",result.status);
++        console.log("Result",result.status,"at block",result.blockNumber);
+       } else if (command === "history") {
+         console.log(JSON.stringify(await ledger(ctx),null,2));
+       } else console.log(help);
+@@ -48,9 +91,8 @@ async function run() {
+     }
+     if (process.stdin.isTTY) input.prompt();
+   }
+-  input.close();
+ }
+ 
+ try { await run(); }
+ catch (error) { console.error("Check that npm run lab is running.",error.shortMessage ?? error.message); process.exitCode=1; }
+-finally { provider.destroy(); }
++finally { input.close(); provider.destroy(); }
+diff --git a/scripts/lab.js b/scripts/lab.js
+index dfa6333..e338c18 100644
+--- a/scripts/lab.js
++++ b/scripts/lab.js
+@@ -1,15 +1,16 @@
+-import { network } from "hardhat";
++import { persistentNode } from "./chain.js";
+ import { createServer } from "vite";
+ 
+ const host = "127.0.0.1";
+-const node = await network.createServer("hardhatMainnet", host, 8545);
+-await node.listen();
++const node = await persistentNode();
+ let app;
+ try {
+-  app = await createServer({ server: { host, port: 5173, strictPort: true } });
+-  await app.listen();
+-  app.printUrls();
+-  console.log("Leave this terminal open. Press Ctrl+C to stop the lab and clear the chain.");
++  if (!process.argv.includes("--chain-only")) {
++    app = await createServer({ server: { host, port: 5173, strictPort: true } });
++    await app.listen();
++    app.printUrls();
++  }
++  console.log("Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.");
+   await new Promise(resolve => {
+     process.once("SIGINT", resolve);
+     process.once("SIGTERM", resolve);
+diff --git a/scripts/state.js b/scripts/state.js
+new file mode 100644
+index 0000000..09b697c
+--- /dev/null
++++ b/scripts/state.js
+@@ -0,0 +1,20 @@
++import { homedir } from "node:os";
++import { join, resolve, relative, isAbsolute, sep } from "node:path";
++import { mkdirSync, renameSync, writeFileSync } from "node:fs";
++import { id } from "ethers";
++
++// Separate checkouts get separate lab state. Keep private files out of Vite's web root.
++export const stateDir = resolve(process.env.SEC540_HOME ||
++  join(homedir(), ".sec540", id(process.cwd()).slice(2, 14)));
++const pathFromProject = relative(process.cwd(), stateDir);
++if (!isAbsolute(pathFromProject) && pathFromProject !== ".." && !pathFromProject.startsWith(".." + sep)) {
++  throw new Error("Choose a SEC540_HOME outside the project.");
++}
++export function save(path, data) {
++  const temp = path + ".tmp";
++  writeFileSync(temp, JSON.stringify(data, null, 2) + "\n", { mode: 0o600, flush: true });
++  renameSync(temp, path);
++}
++export function initState() {
++  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
++}
+diff --git a/scripts/trust.js b/scripts/trust.js
+new file mode 100644
+index 0000000..f21f595
+--- /dev/null
++++ b/scripts/trust.js
+@@ -0,0 +1,12 @@
++import { JsonRpcProvider } from "ethers";
++import { rpcUrl } from "../shared/certificate.js";
++import { approve } from "./directory.js";
++const [address, issuer] = process.argv.slice(2);
++if (!issuer) throw new Error("Use npm run trust -- <verified registry> <verified issuer>");
++const provider = new JsonRpcProvider(rpcUrl);
++try {
++  await approve(provider, address, issuer);
++  console.log("Approved local deployment", address, "for issuer", issuer);
++} finally {
++  provider.destroy();
++}
+diff --git a/scripts/verify.js b/scripts/verify.js
+index 4bf371f..11fc296 100644
+--- a/scripts/verify.js
++++ b/scripts/verify.js
+@@ -1,15 +1,16 @@
+ import { readFileSync } from "node:fs";
+ import { JsonRpcProvider } from "ethers";
+-import { artifact } from "./local.js";
+-import { rpcUrl, loadRegistry, verifyCertificate } from "../shared/certificate.js";
++import { openRegistry } from "./directory.js";
++import { rpcUrl, verifyCertificate } from "../shared/certificate.js";
+ 
+ const [address, issuer, id, path] = process.argv.slice(2);
+ if (!path) throw new Error("Usage: npm run verify -- <registry> <issuer> <id> <file.pdf>");
+ const provider = new JsonRpcProvider(rpcUrl);
+ try {
+-  const { registry } = await loadRegistry(provider, artifact().abi, address, issuer);
++  const { registry } = await openRegistry(provider, address, issuer);
+   const result = await verifyCertificate(registry, id, readFileSync(path));
+   console.log("SHA-256", result.hash);
++  console.log("Verified at block", result.blockNumber, result.blockHash);
+   console.log(result.status);
+ } finally {
+   provider.destroy();
+diff --git a/shared/certificate.js b/shared/certificate.js
+index 31c6add..fab4881 100644
+--- a/shared/certificate.js
++++ b/shared/certificate.js
+@@ -52,11 +52,19 @@ export function submitIssue(registry, { record, signature }) {
+ // Decode the contract enum. Only the contract determines the result.
+ const statusNames = ["NotFound", "Valid", "Mismatch", "Revoked"];
+ export async function verifyCertificate(registry, id, bytes) {
+-  const hash = docHash(bytes);
+-  const code = await registry.verify(checkId(id), hash);
++  return verifyHash(registry, id, docHash(bytes));
++}
++
++export async function verifyHash(registry, id, hash) {
++  const provider = registry.runner.provider;
++  const block = await provider.getBlock("latest");
++  const code = await registry.verify(checkId(id), hash, { blockTag: block.number });
++  if ((await provider.getBlock(block.number))?.hash !== block.hash) {
++    throw new Error("Chain changed during verification. Check again.");
++  }
+   const status = statusNames[Number(code)];
+   if (!status) throw new Error("Unexpected registry response.");
+-  return { status, hash };
++  return { status, hash, blockNumber: block.number, blockHash: block.hash };
+ }
+ 
+ export function readRecord(registry, id, blockTag = "latest") {
+@@ -89,7 +97,7 @@ export async function deployRegistry(provider, artifact, issuerAddress) {
+   return { provider, registry, relayer, domain, expectedIssuer: getAddress(issuerAddress) };
+ }
+ 
+-// Verifiers receive the two trusted public addresses separately from the PDF.
++// Low-level consistency checks only. Employer clients must also consult the directory.
+ export async function loadRegistry(provider, abi, address, issuer) {
+   const network = await provider.getNetwork();
+   if (network.chainId !== chainId) throw new Error("Expected local chain 31337.");
+diff --git a/shared/keys.js b/shared/keys.js
+new file mode 100644
+index 0000000..e4f9336
+--- /dev/null
++++ b/shared/keys.js
+@@ -0,0 +1,24 @@
++import { Wallet, getAddress } from "ethers";
++
++export async function protect(wallet, password, repeat) {
++  if (password.trim().length < 12) throw new Error("Use a passphrase of at least 12 characters.");
++  if (password !== repeat) throw new Error("Passphrases do not match.");
++  return wallet.encrypt(password);
++}
++
++export async function recover(json, password, issuer) {
++  let wallet;
++  try {
++    // Only accept the bounded ethers V3 format produced by this lab.
++    if (json.length > 16384) throw new Error();
++    const data = JSON.parse(json);
++    const kdf = data.Crypto?.kdfparams;
++    if (data.version !== 3 || data.Crypto.kdf !== "scrypt" ||
++        kdf.n !== 131072 || kdf.r !== 8 || kdf.p !== 1 || kdf.dklen !== 32) throw new Error();
++    wallet = await Wallet.fromEncryptedJson(json, password);
++  } catch {
++    throw new Error("Incorrect passphrase or unsupported encrypted backup.");
++  }
++  if (wallet.address !== getAddress(issuer)) throw new Error("Backup belongs to a different issuer.");
++  return wallet;
++}
+diff --git a/shared/trust.js b/shared/trust.js
+new file mode 100644
+index 0000000..516c14c
+--- /dev/null
++++ b/shared/trust.js
+@@ -0,0 +1,38 @@
++import { ContractFactory, getAddress, keccak256 } from "ethers";
++import { chainId, loadRegistry } from "./certificate.js";
++
++// Only the operator CLI writes the directory. A link is a lookup key, never an approval.
++export async function inspectDeployment(provider, artifact, address, issuer) {
++  const ctx = await loadRegistry(provider, artifact.abi, address, issuer);
++  const registry = ctx.domain.verifyingContract;
++  const accounts = await provider.send("eth_accounts", []);
++  if (accounts.some(account => getAddress(account) === ctx.expectedIssuer)) {
++    throw new Error("Use an independent university key. Hardhat development accounts are public.");
++  }
++  const events = await ctx.registry.queryFilter(ctx.registry.filters.RegistryCreated(), 0);
++  const expected = await new ContractFactory(artifact.abi, artifact.bytecode).getDeployTransaction(ctx.expectedIssuer);
++  if (events.length !== 1) throw new Error("Expected one registry deployment.");
++  const [receipt, tx] = await Promise.all([events[0].getTransactionReceipt(), events[0].getTransaction()]);
++  if (tx.to !== null || tx.data !== expected.data || receipt.contractAddress !== registry || receipt.status !== 1) {
++    throw new Error("Unexpected registry deployment code or constructor.");
++  }
++  return {
++    registry, issuer: ctx.expectedIssuer, chainId: String(chainId),
++    codeHash: keccak256(await provider.getCode(registry)),
++    deploymentBlock: receipt.blockNumber, deploymentHash: receipt.blockHash
++  };
++}
++
++export async function trustedRegistry(provider, abi, address, issuer, directory) {
++  const entry = directory.find(item => item.chainId === String(chainId) &&
++    item.registry === getAddress(address) && item.issuer === getAddress(issuer));
++  if (!entry) throw new Error("Unapproved registry or issuer. Check with the university operator.");
++  const ctx = await loadRegistry(provider, abi, entry.registry, entry.issuer);
++  const [code, block] = await Promise.all([
++    provider.getCode(entry.registry), provider.getBlock(entry.deploymentBlock)
++  ]);
++  if (keccak256(code) !== entry.codeHash || block?.hash !== entry.deploymentHash) {
++    throw new Error("This deployment differs from the approved registry.");
++  }
++  return ctx;
++}
+diff --git a/style.css b/style.css
+index 547c97a..bcfc658 100644
+--- a/style.css
++++ b/style.css
+@@ -73,3 +73,9 @@ footer {margin:2rem 0}
+  .employer form {grid-template-columns:1fr}
+  #network {overflow-wrap:anywhere}
+ }
++#setup>div {width:100%}
++#keys,#approval {margin-bottom:1rem}
++#create,#unlock {grid-template-columns:1fr 1fr auto;align-items:end}
++#resume a {display:block;overflow-wrap:anywhere;color:var(--teal);margin:.85rem 0}
++#command {white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#edf6f0}
++@media(max-width:940px){#create,#unlock{grid-template-columns:1fr}}
+diff --git a/test/recovery.test.js b/test/recovery.test.js
+new file mode 100644
+index 0000000..205394a
+--- /dev/null
++++ b/test/recovery.test.js
+@@ -0,0 +1,41 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { Wallet, ZeroHash } from "ethers";
++import { protect, recover } from "../shared/keys.js";
++import { inspectDeployment, trustedRegistry } from "../shared/trust.js";
++import { simulation, deploy, artifact } from "../scripts/local.js";
++
++test("An otherwise consistent registry link needs independent operator approval", async t => {
++  const chain = await simulation();
++  t.after(() => chain.close());
++  const issuer = Wallet.createRandom().address;
++  const ctx = await deploy(chain.provider, issuer);
++  const other = await deploy(chain.provider, Wallet.createRandom().address);
++  const record = await inspectDeployment(chain.provider, artifact(), ctx.domain.verifyingContract, issuer);
++  const publicKey = await ctx.relayer.getAddress();
++  const unsafe = await deploy(chain.provider, publicKey);
++  await assert.rejects(inspectDeployment(chain.provider, artifact(), unsafe.domain.verifyingContract, publicKey),
++    /independent university key/);
++  const check = (directory, target = ctx) => trustedRegistry(chain.provider, artifact().abi,
++    target.domain.verifyingContract, target.expectedIssuer, directory);
++  await assert.rejects(check([]), /Unapproved/);
++  await assert.rejects(check([record], other), /Unapproved/);
++  await assert.rejects(check([{...record, issuer: other.expectedIssuer}]), /Unapproved/);
++  await assert.rejects(check([{...record, codeHash: ZeroHash}]), /differs/);
++  await assert.rejects(check([{...record, deploymentHash: ZeroHash}]), /differs/);
++  await assert.rejects(inspectDeployment(chain.provider, {...artifact(), bytecode: "0x00"},
++    record.registry, issuer), /Unexpected registry/);
++  assert.equal((await check([record])).expectedIssuer, issuer);
++});
++
++test("Encrypted backup restores only the correct issuer with the correct password", async () => {
++  const wallet = Wallet.createRandom(), password = Wallet.createRandom().address;
++  await assert.rejects(protect(wallet, "", ""), /12 characters/);
++  await assert.rejects(protect(wallet, password, ""), /match/);
++  const json = await protect(wallet, password, password);
++  assert.ok(!json.includes(wallet.privateKey.slice(2)));
++  assert.ok(!json.includes(wallet.mnemonic.phrase));
++  assert.equal((await recover(json, password, wallet.address)).address, wallet.address);
++  await assert.rejects(recover(json, password + "x", wallet.address), /Incorrect/);
++  await assert.rejects(recover(json, password, Wallet.createRandom().address), /different issuer/);
++});
+diff --git a/vite.config.js b/vite.config.js
+new file mode 100644
+index 0000000..18c29e9
+--- /dev/null
++++ b/vite.config.js
+@@ -0,0 +1,20 @@
++import { directory } from "./scripts/directory.js";
++
++function serveDirectory(server) {
++  server.middlewares.use("/trusted-registries.json", (req, res) => {
++    res.setHeader("Cache-Control", "no-store");
++    res.setHeader("Content-Type", "application/json");
++    if (req.method !== "GET") {
++      res.writeHead(405).end();
++      return;
++    }
++    try {
++      res.end(JSON.stringify(directory()));
++    } catch {
++      res.writeHead(503).end();
++    }
++  });
++}
++export default {
++  plugins: [{ name: "local-directory", configureServer: serveDirectory, configurePreviewServer: serveDirectory }]
++};
