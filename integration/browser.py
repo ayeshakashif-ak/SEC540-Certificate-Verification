@@ -1,4 +1,4 @@
-"""Run after npm run compile with ports 5173 and 8545 free. Uses an isolated state folder."""
+"""Run after npm run compile with ports 5173, 5174 and 8545 free. Uses an isolated state folder."""
 from contextlib import contextmanager
 import json
 import os
@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 from playwright.sync_api import sync_playwright
 
 base = 'http://127.0.0.1:5173/'
+verifier = 'http://127.0.0.1:5174/'
 rpc_url = 'http://127.0.0.1:8545'
 
 def height():
@@ -22,10 +23,10 @@ def height():
 def lab():
     process = subprocess.Popen(['node', 'scripts/lab.js'])
     try:
-        for _ in range(150):
+        for _ in range(600):
             assert process.poll() is None, "Lab exited. Check ports and journal."
             try:
-                urlopen(base+'trusted-registries.json', timeout=1).close()
+                urlopen(verifier+'trusted-registries.json', timeout=1).close()
                 break
             except OSError:
                 time.sleep(.1)
@@ -65,11 +66,24 @@ def run(browser, temp):
         page.click('#copyLink')
         page.wait_for_function("document.querySelector('#copyLink').textContent==='Copied'")
         link = page.evaluate('navigator.clipboard.readText()')
-        assert 'view=verify' in link
+        assert link == url.replace(base, verifier)
+        assert page.locator('#verify').count() == 0
+        assert page.get_attribute('#openVerifier','href') == link
         page.set_input_files('#issue input','fixtures/original.pdf')
         page.click('#issue button')
         page.locator('#issue output').filter(has_text='Issued at').wait_for()
-        cert = page.input_value('#verify input[name=id]')
+        cert = page.input_value('#revoke input[name=id]')
+        assert len(cert) == 66 and cert in page.inner_text('#issue output')
+        def check_duplicate():
+            before = height()
+            page.set_input_files('#issue input', dict(name='renamed.pdf', mimeType='application/pdf',
+                                                      buffer=Path('fixtures/original.pdf').read_bytes()))
+            page.click('#issue button')
+            page.locator('#issue output').filter(has_text='already registered').wait_for()
+            assert cert in page.inner_text('#issue output') and height() == before
+            assert page.inner_text('#copyId') == 'Copy existing ID'
+            print('Renamed PDF returned its original ID without a transaction at block', before)
+        check_duplicate()
         assert height() == 2
         page.reload()
         page.fill('#secret', password)
@@ -83,6 +97,13 @@ def run(browser, temp):
         page.click('#unlock button')
         page.wait_for_selector('#lock')
         print("Passed approval, issue, reload, lock and backup recovery")
+        employer.goto(verifier)
+        employer.click('#resume a')
+        employer.wait_for_selector('#details')
+        assert employer.url == link
+        assert employer.evaluate('localStorage.length') == 0
+        assert employer.locator('#issue,#revoke,#keys,#create,#unlock').count() == 0
+        print('Separate portals, registry selection and isolated signing storage passed')
         employer.goto(link)
         employer.wait_for_selector('#details')
         assert employer.locator('#issue').is_hidden() and employer.locator('#revoke').is_hidden()
@@ -147,6 +168,7 @@ def run(browser, temp):
         page.goto(url)
         page.fill('#secret', password)
         page.click('#unlock button')
+        check_duplicate()
         page.set_input_files('#issue input','fixtures/modified.pdf')
         page.click('#issue button')
         page.locator('#issue output').filter(has_text='Issued at').wait_for()

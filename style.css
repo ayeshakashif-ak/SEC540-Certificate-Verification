@@ -21,7 +21,7 @@ details {padding:1rem 1.45rem}
 summary {cursor:pointer;font-weight:600}
 dl {display:grid;grid-template-columns:auto 1fr;gap:.3rem 1rem;font-size:.89rem}
 dd,input[name=id] {font-family:ui-monospace,monospace;overflow-wrap:anywhere}
-.grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem}
+.grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}
 .tag,footer {font-size:.76rem;letter-spacing:.1em;text-transform:uppercase}
 .tag {font-weight:700;color:var(--teal);margin-bottom:1.1rem}
 form,label {display:grid;gap:1rem;min-width:0}
@@ -39,7 +39,7 @@ output {font-size:.85rem;white-space:pre-wrap;overflow-wrap:anywhere;background:
 output:first-line {font-weight:700;font-size:1rem}
 output:empty,#error:empty,[hidden] {display:none!important}
 output[data-state=error],output[data-state=Revoked],#error {color:#872e2c;background:#fff0ed}
-output[data-state=Mismatch],output[data-state=NotFound] {color:#784313;background:#fff4dc}
+output[data-state=Duplicate],output[data-state=Mismatch],output[data-state=NotFound] {color:#784313;background:#fff4dc}
 #error {padding:1rem;margin-bottom:1rem}
 footer {margin:2rem 0}
 @media(max-width:940px){.grid{grid-template-columns:1fr} .wrap{max-width:680px} .top,#setup{flex-direction:column;align-items:flex-start;padding-block:1.2rem;gap:.7rem} h1{margin-top:1.8rem} .brand{font-size:14px;gap:.5rem} section{padding:1.25rem}}
@@ -76,6 +76,8 @@ footer {margin:2rem 0}
 #setup>div {width:100%}
 #keys,#approval {margin-bottom:1rem}
 #create,#unlock {grid-template-columns:1fr 1fr auto;align-items:end}
+#handoff {display:flex;flex-wrap:wrap;gap:1.25rem;align-items:center;margin:0 0 1rem}
+#handoff a {color:var(--teal);font-weight:600}
 #resume a {display:block;overflow-wrap:anywhere;color:var(--teal);margin:.85rem 0}
 #command {white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#edf6f0}
 @media(max-width:940px){#create,#unlock{grid-template-columns:1fr}}

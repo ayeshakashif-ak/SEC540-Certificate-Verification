@@ -1,4 +1,4 @@
-import { test, before, after } from "node:test";
+import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Wallet, ZeroAddress, ZeroHash } from "ethers";
@@ -13,13 +13,16 @@ const issuer = Wallet.createRandom();
 let chain, ctx, registry;
 before(async () => {
   chain = await simulation();
+});
+beforeEach(async () => {
+  // Each test can now issue the same synthetic fixture once in its own registry.
   ctx = await deploy(chain.provider, issuer.address);
   registry = ctx.registry;
 });
 after(async () => { await chain?.close(); });
 
-async function register() {
-  const signed = await signIssue(ctx, issuer, original);
+async function register(pdf = original) {
+  const signed = await signIssue(ctx, issuer, pdf);
   const receipt = await (await submitIssue(registry, signed)).wait();
   assert.equal(receipt.status, 1);
   return signed;
@@ -143,7 +146,7 @@ test("10 • Repeated revocation and re-issuance after revocation fail", async (
 test("A Certificate signature cannot serve as a Revocation signature or vice versa", async () => {
   const { record, signature } = await register();
   await expectError(registry, registry.revoke.staticCall(record.certId, record.issuedAt, signature), "WrongSigner");
-  const other = await signIssue(ctx, issuer, original);
+  const other = await signIssue(ctx, issuer, modified);
   other.signature = await issuer.signTypedData(ctx.domain, revokeTypes, {certId:other.record.certId, revokedAt:other.record.issuedAt});
   await expectError(registry, attempt(registry, other), "WrongSigner");
 });
@@ -191,7 +194,7 @@ test("Even a transaction from the authorized address needs a valid signature", a
 
 test("A revocation for another record cannot be substituted", async () => {
   const a = await register();
-  const b = await register();
+  const b = await register(modified);
   const revoke = await signRevoke(ctx, issuer, a.record.certId);
   await expectError(registry, registry.revoke.staticCall(b.record.certId, revoke.record.revokedAt, revoke.signature), "WrongSigner");
 });
@@ -257,4 +260,37 @@ test("Verification is a read-only call and mines no block", async () => {
   const block = await chain.provider.getBlockNumber();
   await verifyCertificate(registry,record.certId,original);
   assert.equal(await chain.provider.getBlockNumber(),block);
+});
+
+test("A duplicate PDF stops before signing or sending, including after revocation", async () => {
+  const { record } = await register();
+  const signer = { signTypedData() { assert.fail("Duplicate reached signer"); } };
+  for (const revoked of [false, true]) {
+    if (revoked) {
+      const revocation = await signRevoke(ctx, issuer, record.certId);
+      await (await submitRevoke(registry, revocation)).wait();
+    }
+    const height = await ctx.provider.getBlockNumber();
+    await assert.rejects(signIssue(ctx, signer, Buffer.from(original)),
+      error => error.existingId === record.certId);
+    assert.equal(await registry.certificateIdByHash(docHash(original)), record.certId);
+    assert.equal(await ctx.provider.getBlockNumber(), height);
+  }
+});
+
+test("Two concurrent requests cannot register the same hash twice, even after revocation", async () => {
+  const [first, second] = await Promise.all([signIssue(ctx, issuer, original), signIssue(ctx, issuer, original)]);
+  assert.notEqual(first.record.certId, second.record.certId);
+  await (await submitIssue(registry, first)).wait();
+  await expectError(registry, attempt(registry, second), "DuplicateDocument");
+  const revoke = await signRevoke(ctx, issuer, first.record.certId);
+  await (await submitRevoke(registry, revoke)).wait();
+  await expectError(registry, attempt(registry, second), "DuplicateDocument");
+  assert.equal((await readRecord(registry, second.record.certId)).status, 0n);
+  assert.equal(await registry.certificateIdByHash(first.record.docHash), first.record.certId);
+});
+
+test("An unavailable hash lookup blocks issuance before any ID or signature is requested", async () => {
+  const unavailable = { registry: { async certificateIdByHash() { throw new Error("Lookup unavailable"); } } };
+  await assert.rejects(signIssue(unavailable, issuer, original), /Lookup unavailable/);
 });

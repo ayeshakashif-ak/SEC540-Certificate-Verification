@@ -21,12 +21,15 @@ contract CertRegistry is EIP712 {
 
     address public immutable issuer;
     mapping(bytes32 => Record) public records;
+    // Zero means unused. Revocation never frees a document for reissuance.
+    mapping(bytes32 => bytes32) public certificateIdByHash;
 
     error InvalidIssuer();
     error InvalidId();
     error InvalidTime();
     error WrongSigner();
     error DuplicateId();
+    error DuplicateDocument(bytes32 existingId);
     error UnknownId();
     error AlreadyRevoked();
 
@@ -55,6 +58,9 @@ contract CertRegistry is EIP712 {
         _authenticate(keccak256(abi.encode(CERTIFICATE_TYPEHASH, certId, docHash, issuedAt)), sig);
         bytes32 key = recordKey(certId);
         if (records[key].status != State.Absent) revert DuplicateId();
+        bytes32 existingId = certificateIdByHash[docHash];
+        if (existingId != bytes32(0)) revert DuplicateDocument(existingId);
+        certificateIdByHash[docHash] = certId;
         records[key] = Record(docHash, issuedAt, State.Active);
         emit Issued(certId, docHash, issuedAt);
     }

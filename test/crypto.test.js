@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Wallet, verifyTypedData } from "ethers";
-import { docHash, checkId, issueRecord, issueTypes, revokeTypes, signingDomain } from "../shared/certificate.js";
+import { docHash, checkId, newId, issueTypes, revokeTypes, signingDomain } from "../shared/certificate.js";
 
 const bytes = readFileSync("fixtures/original.pdf");
 const changed = readFileSync("fixtures/modified.pdf");
@@ -18,16 +18,16 @@ test("Hash the exact PDF bytes, including trailing whitespace", () => {
 });
 
 test("Random IDs are independent of the file and syntactically checked", () => {
-  const a = issueRecord(bytes, 1);
-  assert.equal(checkId(a.certId), a.certId);
-  assert.notEqual(a.certId, issueRecord(bytes, 1).certId);
+  const id = newId();
+  assert.equal(checkId(id), id);
+  assert.notEqual(id, newId());
   assert.throws(() => checkId("CERT-0001"), /ID/);
 });
 
 test("Typed signature recovers issuer only for the signed operation and timestamp", async () => {
   const issuer = Wallet.createRandom();
   const domain = signingDomain(31337, Wallet.createRandom().address);
-  const record = issueRecord(bytes, Math.floor(Date.now() / 1000));
+  const record = { certId: newId(), docHash: docHash(bytes), issuedAt: BigInt(Math.floor(Date.now() / 1000)) };
   const sig = await issuer.signTypedData(domain, issueTypes, record);
   assert.equal(verifyTypedData(domain, issueTypes, record, sig), issuer.address);
   assert.notEqual(verifyTypedData(domain, revokeTypes, { certId: record.certId, revokedAt: record.issuedAt }, sig), issuer.address);

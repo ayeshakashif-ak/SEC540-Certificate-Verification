@@ -36,6 +36,12 @@ with tempfile.TemporaryDirectory() as temp:
             raise TimeoutError('Node failed to start')
         first = issuer(password, password, 'issue fixtures/original.pdf', 'exit')
         cert = re.search(r'Issued (0x[0-9a-f]{64})',first).group(1)
+        assert 'Verifier link http://127.0.0.1:5174/' in first
+        duplicate = subprocess.run(['node','scripts/issuer.js'],
+            input=password+'\nissue fixtures/original.pdf\nexit\n', capture_output=True, text=True, timeout=25)
+        assert cert in duplicate.stderr and 'already registered' in duplicate.stderr
+        assert 'Issued ' not in duplicate.stdout
+        print('CLI returned the existing ID for duplicate PDF')
         issuer(password+'x', 'exit', success=False)
         again = issuer(password, f'verify {cert} fixtures/original.pdf', f'revoke {cert}',
                        f'verify {cert} fixtures/original.pdf', 'exit')

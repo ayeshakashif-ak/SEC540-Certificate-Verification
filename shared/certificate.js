@@ -34,13 +34,20 @@ export function docHash(bytes) {
   return sha256(bytes);
 }
 
-export function issueRecord(bytes, issuedAt) {
-  return { certId: newId(), docHash: docHash(bytes), issuedAt: BigInt(issuedAt) };
+export class DuplicateDocument extends Error {
+  constructor(id) {
+    super("This PDF is already registered. No new ID was created.\nExisting certificate ID: " + id);
+    this.existingId = id;
+  }
 }
 
 export async function signIssue(ctx, signer, bytes) {
+  // Both the browser and CLI must finish this lookup before creating an ID.
+  const hash = docHash(bytes);
+  const existingId = await ctx.registry.certificateIdByHash(hash);
+  if (existingId !== ZeroHash) throw new DuplicateDocument(existingId);
   const block = await ctx.provider.getBlock("latest");
-  const record = issueRecord(bytes, block.timestamp);
+  const record = { certId: newId(), docHash: hash, issuedAt: BigInt(block.timestamp) };
   const signature = await signer.signTypedData(ctx.domain, issueTypes, record);
   return { record, signature };
 }

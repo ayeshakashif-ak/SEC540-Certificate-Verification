@@ -1,4 +1,3 @@
-
 > sec540-certificate-verifier@1.0.0 test
 > npm run compile && node --test
 
@@ -11,177 +10,195 @@ TAP version 13
 # Subtest: Hash the exact PDF bytes, including trailing whitespace
 ok 1 - Hash the exact PDF bytes, including trailing whitespace
   ---
-  duration_ms: 2.070913
+  duration_ms: 2.628531
   type: 'test'
   ...
 # Subtest: Random IDs are independent of the file and syntactically checked
 ok 2 - Random IDs are independent of the file and syntactically checked
   ---
-  duration_ms: 0.820716
+  duration_ms: 1.08989
   type: 'test'
   ...
 # Subtest: Typed signature recovers issuer only for the signed operation and timestamp
 ok 3 - Typed signature recovers issuer only for the signed operation and timestamp
   ---
-  duration_ms: 78.929472
+  duration_ms: 126.26492
   type: 'test'
   ...
 # Subtest: Synthetic PDFs differ in exactly one byte, grade A versus B
 ok 4 - Synthetic PDFs differ in exactly one byte, grade A versus B
   ---
-  duration_ms: 0.293862
+  duration_ms: 0.728556
   type: 'test'
   ...
 # Subtest: An otherwise consistent registry link needs independent operator approval
 ok 5 - An otherwise consistent registry link needs independent operator approval
   ---
-  duration_ms: 528.274409
+  duration_ms: 768.133664
   type: 'test'
   ...
 # Subtest: Encrypted backup restores only the correct issuer with the correct password
 ok 6 - Encrypted backup restores only the correct issuer with the correct password
   ---
-  duration_ms: 2255.937829
+  duration_ms: 3330.997515
   type: 'test'
   ...
 # Subtest: 01 • Original PDF is Valid after a different account relays issuance
 ok 7 - 01 • Original PDF is Valid after a different account relays issuance
   ---
-  duration_ms: 428.570036
+  duration_ms: 780.322729
   type: 'test'
   ...
 # Subtest: 02 • Modified grade is Mismatch
 ok 8 - 02 • Modified grade is Mismatch
   ---
-  duration_ms: 23.285124
+  duration_ms: 84.114159
   type: 'test'
   ...
 # Subtest: 04 • Unknown ID is NotFound
 ok 9 - 04 • Unknown ID is NotFound
   ---
-  duration_ms: 5.763203
+  duration_ms: 70.164149
   type: 'test'
   ...
 # Subtest: 05 • Relayer cannot authorize issuance with its own signature
 ok 10 - 05 • Relayer cannot authorize issuance with its own signature
   ---
-  duration_ms: 15.440579
+  duration_ms: 49.525947
   type: 'test'
   ...
 # Subtest: 06 • Newly signed replacement under an existing ID is rejected
 ok 11 - 06 • Newly signed replacement under an existing ID is rejected
   ---
-  duration_ms: 21.564281
+  duration_ms: 51.475673
   type: 'test'
   ...
 # Subtest: 07 • Exact issuance replay is rejected
 ok 12 - 07 • Exact issuance replay is rejected
   ---
-  duration_ms: 15.751689
+  duration_ms: 57.259702
   type: 'test'
   ...
 # Subtest: 03 • Revoked for matching bytes, Mismatch for a different file
 ok 13 - 03 • Revoked for matching bytes, Mismatch for a different file
   ---
-  duration_ms: 38.098681
+  duration_ms: 75.47561
   type: 'test'
   ...
 # Subtest: 08 • A different key cannot revoke a valid record
 ok 14 - 08 • A different key cannot revoke a valid record
   ---
-  duration_ms: 30.19975
+  duration_ms: 66.958449
   type: 'test'
   ...
 # Subtest: 09a • Other contract address rejects both signatures on the same chain
 ok 15 - 09a • Other contract address rejects both signatures on the same chain
   ---
-  duration_ms: 72.516419
+  duration_ms: 115.385827
   type: 'test'
   ...
 # Subtest: 09b • Other chain rejects both signatures at the same contract address
 ok 16 - 09b • Other chain rejects both signatures at the same contract address
   ---
-  duration_ms: 108.155833
+  duration_ms: 172.260393
   type: 'test'
   ...
 # Subtest: 10 • Repeated revocation and re-issuance after revocation fail
 ok 17 - 10 • Repeated revocation and re-issuance after revocation fail
   ---
-  duration_ms: 29.034566
+  duration_ms: 76.944646
   type: 'test'
   ...
 # Subtest: A Certificate signature cannot serve as a Revocation signature or vice versa
 ok 18 - A Certificate signature cannot serve as a Revocation signature or vice versa
   ---
-  duration_ms: 21.767992
+  duration_ms: 61.291719
   type: 'test'
   ...
 # Subtest: Changing any signed field invalidates the signature
 ok 19 - Changing any signed field invalidates the signature
   ---
-  duration_ms: 11.592884
+  duration_ms: 44.944066
   type: 'test'
   ...
 # Subtest: Invalid time, empty ID and revoking unknown IDs are rejected
 ok 20 - Invalid time, empty ID and revoking unknown IDs are rejected
   ---
-  duration_ms: 14.731389
+  duration_ms: 53.060073
   type: 'test'
   ...
 # Subtest: OpenZeppelin rejects malformed and high-s signatures
 ok 21 - OpenZeppelin rejects malformed and high-s signatures
   ---
-  duration_ms: 10.911267
+  duration_ms: 33.874074
   type: 'test'
   ...
 # Subtest: Even a transaction from the authorized address needs a valid signature
 ok 22 - Even a transaction from the authorized address needs a valid signature
   ---
-  duration_ms: 59.871909
+  duration_ms: 105.127644
   type: 'test'
   ...
 # Subtest: A revocation for another record cannot be substituted
 ok 23 - A revocation for another record cannot be substituted
   ---
-  duration_ms: 29.570472
+  duration_ms: 80.76032
   type: 'test'
   ...
 # Subtest: Verifier refuses a missing registry or unexpected university
 ok 24 - Verifier refuses a missing registry or unexpected university
   ---
-  duration_ms: 17.76222
+  duration_ms: 35.747282
   type: 'test'
   ...
 # Subtest: Revocation time is authenticated and constrained to issuance through the current block
 ok 25 - Revocation time is authenticated and constrained to issuance through the current block
   ---
-  duration_ms: 27.829629
+  duration_ms: 56.500271
   type: 'test'
   ...
 # Subtest: Storage uses Keccak-256 of the raw random ID and preserves the original record
 ok 26 - Storage uses Keccak-256 of the raw random ID and preserves the original record
   ---
-  duration_ms: 30.221752
+  duration_ms: 63.806984
   type: 'test'
   ...
 # Subtest: Explorer checks receipt inclusion, parent blocks, domain, signatures and historical state
 ok 27 - Explorer checks receipt inclusion, parent blocks, domain, signatures and historical state
   ---
-  duration_ms: 73.474476
+  duration_ms: 146.694794
   type: 'test'
   ...
 # Subtest: Verification is a read-only call and mines no block
 ok 28 - Verification is a read-only call and mines no block
   ---
-  duration_ms: 19.088515
+  duration_ms: 51.4977
   type: 'test'
   ...
-1..28
-# tests 28
+# Subtest: A duplicate PDF stops before signing or sending, including after revocation
+ok 29 - A duplicate PDF stops before signing or sending, including after revocation
+  ---
+  duration_ms: 70.888423
+  type: 'test'
+  ...
+# Subtest: Two concurrent requests cannot register the same hash twice, even after revocation
+ok 30 - Two concurrent requests cannot register the same hash twice, even after revocation
+  ---
+  duration_ms: 76.048608
+  type: 'test'
+  ...
+# Subtest: An unavailable hash lookup blocks issuance before any ID or signature is requested
+ok 31 - An unavailable hash lookup blocks issuance before any ID or signature is requested
+  ---
+  duration_ms: 18.378011
+  type: 'test'
+  ...
+1..31
+# tests 31
 # suites 0
-# pass 28
+# pass 31
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3032.163051
+# duration_ms 4435.613182

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Certificate registry · SEC 540</title>
+  <title>University portal · SEC 540</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" href="data:,">
 </head>
@@ -15,8 +15,8 @@
   </div>
 </header>
 <main class="wrap">
-  <h1>Certificate registry</h1>
-  <p class="intro">Check a PDF against the university’s signed record on local Ethereum.</p>
+  <h1>University portal</h1>
+  <p class="intro">Issue and revoke certificates on local Ethereum.</p>
   <section id="setup" hidden>
     <div><h2>University setup</h2>
       <p id="resume"></p>
@@ -53,30 +53,20 @@
     <summary>Registry details</summary>
     <dl><dt>Registry</dt><dd id="address"></dd><dt>Issuer</dt><dd id="issuer"></dd><dt>Relayer</dt><dd id="relayer"></dd></dl>
     <p>The local operator approved this deployment. Use the university’s trusted app and confirm both addresses independently.</p>
-    <button id="copyLink" class="light">Copy verifier link</button>
   </details>
+  <p id="handoff" hidden><a id="openVerifier" target="_blank" rel="noopener">Open verifier portal ↗</a>
+    <button id="copyLink" class="light">Copy verifier link</button></p>
   <div class="grid" hidden>
     <section>
       <div class="tag">University</div>
       <h2>Issue a certificate</h2>
-      <p>Sign the PDF hash, a new random ID and the issue time.</p>
+      <p>We check the PDF hash before creating an ID. Each PDF can be registered once.</p>
       <form id="issue">
         <label>Original PDF<input type="file" name="pdf" required accept=".pdf,application/pdf"></label>
         <button disabled>Sign and issue</button>
         <output aria-live="polite"></output>
       </form>
       <button id="copyId" class="light" hidden>Copy issued ID</button>
-    </section>
-    <section>
-      <div class="tag">Employer</div>
-      <h2>Verify a certificate</h2>
-      <p>The PDF stays local. This tab rechecks the ID and hash every few seconds while open.</p>
-      <form id="verify">
-        <label>Certificate ID<input name="id" required placeholder="0x…" spellcheck="false" autocomplete="off"></label>
-        <label>PDF to check<input type="file" name="pdf" required accept=".pdf,application/pdf"></label>
-        <button disabled>Verify certificate</button>
-        <output aria-live="polite"></output>
-      </form>
     </section>
     <section>
       <div class="tag">University</div>

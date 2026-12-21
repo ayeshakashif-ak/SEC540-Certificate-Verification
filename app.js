@@ -1,32 +1,14 @@
-import { explorer } from "./explorer.js";
-import { BrowserProvider, JsonRpcProvider, Wallet, getAddress } from "ethers";
+import { BrowserProvider, Wallet } from "ethers";
 import artifact from "./build/CertRegistry.json";
 import {
-  chainId, rpcUrl, deployRegistry, signIssue, submitIssue, docHash,
-  signRevoke, submitRevoke, verifyHash, checkId,
+  chainId, deployRegistry, signIssue, submitIssue, signRevoke, submitRevoke, checkId, DuplicateDocument,
 } from "./shared/certificate.js";
-import { trustedRegistry } from "./shared/trust.js";
+import { el, provider, problem, bytes, link, authorized, selectRegistry, unavailable, showRegistry } from "./shared/portal.js";
 import { protect, recover } from "./shared/keys.js";
 
-const el = selector => document.querySelector(selector);
-const provider = new JsonRpcProvider(rpcUrl, undefined, { cacheTimeout: -1 });
+const verifier = "http://127.0.0.1:5174/";
 let refreshHistory, ctx, issuer, sessionWallet, issuedId, address;
-const problem = error => error.shortMessage || error.message;
-const bytes = async data => new Uint8Array(await data.get("pdf").arrayBuffer());
-const query = new URLSearchParams(location.search);
-const readOnly = query.get("view") === "verify";
 const keyName = () => "sec540-v3-" + issuer;
-const link = (registry, signer) => "?registry=" + registry + "&issuer=" + signer;
-async function directory() {
-  const response = await fetch("/trusted-registries.json", { cache: "no-store", signal: AbortSignal.timeout(4500) });
-  if (!response.ok) throw new Error("University directory unavailable.");
-  const entries = await response.json();
-  if (!Array.isArray(entries)) throw new Error("Invalid university directory.");
-  return entries;
-}
-async function authorized() {
-  return trustedRegistry(provider, artifact.abi, address, issuer, await directory());
-}
 
 function signingControls() {
   const cached = !!localStorage.getItem(keyName());
@@ -42,24 +24,13 @@ function signingControls() {
 }
 
 async function activate() {
-  ctx = await authorized();
-  el("#address").textContent = address;
-  el("#issuer").textContent = issuer;
-  el("#relayer").textContent = (await provider.send("eth_accounts", []))[0];
-  if (readOnly) {
-    el(".grid").classList.add("employer");
-    el("#issue").closest("section").hidden = true;
-    el("#revoke").closest("section").hidden = true;
-    el("h1").textContent = "Employer verification";
-    el("#details").open = true;
-  } else signingControls();
-  refreshHistory = explorer(ctx);
-  el("#refresh").onclick = () => { void recheck(true); void refreshHistory(); };
-  el("#details").hidden = el(".grid").hidden = false;
-  el("#approval").hidden = el("#setup").hidden = true;
-  el("#network").textContent = "Local Ethereum · " + chainId + " · " + address.slice(0, 8) + "…";
-  el("#verify button").disabled = false;
-  el("#error").textContent = "";
+  ctx = await authorized(address, issuer);
+  refreshHistory = await showRegistry(ctx);
+  el("#refresh").onclick = refreshHistory;
+  el("#openVerifier").href = verifier + link(address, issuer);
+  el("#handoff").hidden = false;
+  el("#approval").hidden = true;
+  signingControls();
 }
 
 function pending() {
@@ -70,30 +41,21 @@ function pending() {
 }
 
 async function init() {
-  if (BigInt(await provider.send("eth_chainId", [])) !== chainId) throw new Error("Expected chain 31337.");
-  el("#network").textContent = "Local Ethereum · " + chainId;
-  if (query.has("registry") || query.has("issuer") || readOnly) {
-    address = getAddress(query.get("registry"));
-    issuer = getAddress(query.get("issuer"));
-    if (!readOnly && localStorage.getItem("sec540-pending") === link(address, issuer)) {
-      pending();
-      return;
-    }
-    await activate();
-  } else {
-    for (const item of await directory()) {
-      const a = document.createElement("a");
-      a.href = link(getAddress(item.registry), getAddress(item.issuer));
-      a.textContent = "Resume registry " + item.registry;
-      el("#resume").append(a);
-    }
-    el("#setup").hidden = el("#start").disabled = false;
+  // Keep previously shared verifier links read-only.
+  if (new URLSearchParams(location.search).get("view") === "verify") {
+    location.replace(verifier + location.search);
+    return;
   }
+  const selected = await selectRegistry("Resume registry");
+  if (!selected) {
+    el("#start").disabled = false;
+    return;
+  }
+  ({ address, issuer } = selected);
+  if (localStorage.getItem("sec540-pending") === link(address, issuer)) return pending();
+  await activate();
 }
-init().catch(error => {
-  el("#network").textContent = "Registry unavailable";
-  el("#error").textContent = problem(error) + " Check the local lab and the registry link.";
-});
+init().catch(unavailable);
 
 el("#create").onsubmit = async event => {
   event.preventDefault();
@@ -167,8 +129,8 @@ el("#external").onclick = async () => {
 };
 
 async function university() {
-  await authorized();
-  if (readOnly || !sessionWallet) throw new Error("Unlock signing first.");
+  await authorized(address, issuer);
+  if (!sessionWallet) throw new Error("Unlock signing first.");
   return sessionWallet;
 }
 
@@ -184,7 +146,10 @@ function bind(id, action) {
   const form = el("#" + id);
   const output = form.querySelector("output");
   const button = form.querySelector("button");
-  form.oninput = () => { output.textContent = ""; };
+  form.oninput = () => {
+    output.textContent = "";
+    if (id === "issue") el("#copyId").hidden = true;
+  };
   form.onsubmit = async event => {
     event.preventDefault();
     button.disabled = true;
@@ -205,103 +170,35 @@ function bind(id, action) {
 
 bind("issue", async data => {
   el("#copyId").hidden = true;
-  const signed = await signIssue(ctx, await university(), await bytes(data));
+  let signed;
+  try {
+    signed = await signIssue(ctx, await university(), await bytes(data));
+  } catch (error) {
+    if (!(error instanceof DuplicateDocument)) throw error;
+    issuedId = error.existingId;
+    el("#copyId").textContent = "Copy existing ID";
+    el("#copyId").hidden = false;
+    return { state: "Duplicate", text: error.message };
+  }
   const receipt = await relay(submitIssue, signed);
   issuedId = signed.record.certId;
-  invalidate();
-  for (const form of ["verify", "revoke"]) {
-    el("#" + form + " input[name=id]").value = issuedId;
-    el("#" + form + " output").textContent = "";
-  }
+  el("#revoke input[name=id]").value = issuedId;
+  el("#revoke output").textContent = "";
   el("#copyId").hidden = false;
   el("#copyId").textContent = "Copy issued ID";
   return { text: "Issued\n" + issuedId + "\nSHA-256 " + signed.record.docHash +
     "\nIssued at " + new Date(Number(signed.record.issuedAt) * 1000).toISOString() + "\n" + receipt };
 });
 
-// Keep only a candidate digest and ID for rechecks. Each edit invalidates
-// pending work so a late RPC response cannot label a different PDF.
-const verifyForm = el("#verify");
-const verdict = verifyForm.querySelector("output");
-let candidate, revision = 0;
-function invalidate() {
-  revision++;
-  candidate = undefined;
-  verdict.dataset.state = verdict.textContent = "";
-}
-function display(state, text) {
-  verdict.dataset.state = state;
-  verdict.textContent = text;
-}
-verifyForm.oninput = invalidate;
-verifyForm.onsubmit = async event => {
-  event.preventDefault();
-  invalidate();
-  const current = revision;
-  try {
-    display("", "Checking…");
-    const data = new FormData(verifyForm);
-    const id = checkId(data.get("id").trim());
-    const hash = docHash(await bytes(data));
-    if (current !== revision) return;
-    candidate = { id, hash };
-    await recheck(true);
-  } catch (error) {
-    if (current === revision) display("error", problem(error));
-  }
-};
-
-async function recheck(force = false) {
-  const item = candidate;
-  if (!item || (item.busy && !force)) return;
-  const current = ++revision;
-  item.busy = true;
-  if (force) display("", "Checking…");
-  const timer = setTimeout(() => {
-    if (current === revision) {
-      revision++;
-      item.busy = false;
-      display("error", "Verification timed out. Awaiting a fresh check.");
-    }
-  }, 6500);
-  try {
-    const trusted = await authorized();
-    const result = await verifyHash(trusted.registry, item.id, item.hash);
-    if (current !== revision) return;
-    const changed = item.blockHash !== result.blockHash;
-    item.blockHash = result.blockHash;
-    if (changed || force || verdict.dataset.state !== result.status) {
-      display(result.status, result.status + "\nChecked at block #" + result.blockNumber + "\nSHA-256 " + result.hash);
-      if (changed) void refreshHistory();
-    }
-  } catch (error) {
-    if (current === revision) display("error", "Verification unavailable. " + problem(error));
-  } finally {
-    clearTimeout(timer);
-    if (current === revision) item.busy = false;
-  }
-}
-setInterval(() => { if (!document.hidden) void recheck(); }, 2500);
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && candidate) {
-    revision++;
-    candidate.busy = false;
-    display("", "Paused. Rechecking on return…");
-  } else void recheck(true);
-});
-window.addEventListener("pageshow", () => void recheck(true));
-window.addEventListener("focus", () => void recheck(true));
-
 bind("revoke", async data => {
   const id = checkId(data.get("id").trim());
   if (!confirm("Permanently revoke this certificate?\n" + id)) return { text: "Cancelled" };
   const signed = await signRevoke(ctx, await university(), id);
   const receipt = await relay(submitRevoke, signed);
-  void recheck(true);
   return { state: "Revoked", text: "Revoked\n" + id + "\nSigned at " + new Date(Number(signed.record.revokedAt)*1000).toISOString() + "\n" + receipt };
 });
 
-for (const [selector, getText] of [["#copyLink", () => { const link = new URL(location.href); link.searchParams.set("view", "verify"); return link.href; }], ["#copyId", () => issuedId]]) {
+for (const [selector, getText] of [["#copyLink", () => el("#openVerifier").href], ["#copyId", () => issuedId]]) {
   el(selector).onclick = async event => {
     const button = event.currentTarget;
     try {

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verifier portal · SEC 540</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><svg width="34" height="36" viewBox="0 0 36 38" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5 18 2l15 3v13q-1 10-15 18Q4 28 3 18Z"/><path d="m9 17 6 6 12-12"/></svg> SEC 540 <span>/</span> Applied cryptography</div>
+    <div id="network" role="status">Connecting…</div>
+  </div>
+</header>
+<main class="wrap">
+  <h1>Verifier portal</h1>
+  <p class="intro">Check a certificate against the university’s signed record. No wallet is required.</p>
+  <section id="setup" hidden>
+    <div><h2>Choose the approved registry</h2>
+      <p id="resume"></p>
+      <p>Use the registry address supplied by the university. You can also open its verifier link directly.</p>
+    </div>
+  </section>
+  <p id="error" role="alert"></p>
+  <details id="details" hidden>
+    <summary>Registry details</summary>
+    <dl><dt>Registry</dt><dd id="address"></dd><dt>Issuer</dt><dd id="issuer"></dd><dt>Relayer</dt><dd id="relayer"></dd></dl>
+    <p>The local operator approved this deployment. Use the university’s trusted app and confirm both addresses independently.</p>
+  </details>
+  <div class="grid employer" hidden>
+    <section>
+      <div class="tag">Employer</div>
+      <h2>Verify a certificate</h2>
+      <p>The PDF stays local. This tab rechecks the ID and hash every few seconds while open.</p>
+      <form id="verify">
+        <label>Certificate ID<input name="id" required placeholder="0x…" spellcheck="false" autocomplete="off"></label>
+        <label>PDF to check<input type="file" name="pdf" required accept=".pdf,application/pdf"></label>
+        <button disabled>Verify certificate</button>
+        <output aria-live="polite"></output>
+      </form>
+    </section>
+  </div>
+  <section id="explorer" hidden>
+    <div class="toolbar">
+      <div>
+        <div class="tag">Local Ethereum</div>
+        <h2>Blockchain explorer</h2>
+        <p id="chainStatus" role="status"></p>
+      </div>
+      <div class="tools"><button id="refresh">Refresh</button><button id="export" disabled>Export JSON</button></div>
+    </div>
+    <input id="filter" type="search" placeholder="Find a certificate ID, transaction, block hash or #number" aria-label="Filter blockchain history">
+    <div id="events"></div>
+    <p>Open a row for the block hash, parent hash and transaction details. Read-only verification creates no transaction.</p>
+  </section>
+  <footer>SEC 540 &nbsp; / &nbsp; Academic prototype &nbsp; · &nbsp; Use synthetic PDFs only</footer>
+</main>
+<script type="module" src="/verifier.js"></script>
+</body>
+</html>

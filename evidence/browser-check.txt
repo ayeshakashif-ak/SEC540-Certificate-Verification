@@ -1,16 +1,21 @@
-Local Ethereum ready at block 0 · State folder /tmp/tmpinc9ge10
-  ➜  Local:   http://127.0.0.1:5173/
-Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.
-Approved local deployment 0x5FbDB2315678afecb367f032d93F642f64180aa3 for issuer 0x5757BDeDaa7BdBDD20273C0Af2622c1bAF7A889C
+Local Ethereum ready at block 0 · State folder /tmp/tmpj81tlg0s
+University portal http://127.0.0.1:5173/
+Verifier portal http://127.0.0.1:5174/
+Leave this terminal open. Press Ctrl+C to stop the lab.
+Approved local deployment 0x5FbDB2315678afecb367f032d93F642f64180aa3 for issuer 0x159127cF514f63d7e5669Aab8021CC5dCd4E3e21
+Renamed PDF returned its original ID without a transaction at block 2
 Passed approval, issue, reload, lock and backup recovery
+Separate portals, registry selection and isolated signing storage passed
 Mismatch Checked at block #2
 NotFound Checked at block #2
 Valid Checked at block #2
 Removed approval and directory outage both cleared Valid. Recovered after reconnect.
 Employer updated automatically and after explorer refresh at block 3
 Mismatch Checked at block #3
-Local Ethereum ready at block 3 · State folder /tmp/tmpinc9ge10
-  ➜  Local:   http://127.0.0.1:5173/
-Leave this terminal open. Press Ctrl+C to stop the lab. Saved blocks restore on restart.
+Local Ethereum ready at block 3 · State folder /tmp/tmpj81tlg0s
+University portal http://127.0.0.1:5173/
+Verifier portal http://127.0.0.1:5174/
+Leave this terminal open. Press Ctrl+C to stop the lab.
 Restored identical registry history, CLI result Revoked
+Renamed PDF returned its original ID without a transaction at block 3
 Restored issuer signed a new transaction at block 4

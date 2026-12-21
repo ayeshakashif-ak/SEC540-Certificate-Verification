@@ -60,7 +60,7 @@ async function run() {
   const registry = ctx.registry.connect(await provider.getSigner(0));
   console.log("University", signer.address);
   console.log("Registry", ctx.domain.verifyingContract);
-  console.log("Verifier link http://127.0.0.1:5173/?registry=" + ctx.domain.verifyingContract + "&issuer=" + signer.address + "&view=verify");
+  console.log("Verifier link http://127.0.0.1:5174/?registry=" + ctx.domain.verifyingContract + "&issuer=" + signer.address);
   console.log(help);
   input.setPrompt("issuer> ");
   if (process.stdin.isTTY) input.prompt();

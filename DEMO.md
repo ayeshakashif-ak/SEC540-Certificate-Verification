@@ -6,9 +6,9 @@ Allow four minutes for the live demonstration. Run `npm ci` before class. Keep t
 
 **Show** the original PDF with grade A and the modified copy with grade B. Deploy with a passphrase and save the encrypted backup outside the project. Run the displayed approval command in your second terminal, then click **Check approval**. Explain that only the local university operator may enroll the deployment. Expand Registry details and issue the original.
 
-**Say** “Our university finalizes the PDF, reads its exact bytes and computes a 256-bit SHA-256 digest. The certificate ID is a separate random value. The graduate receives the original PDF and that ID. The university signs the ID, hash and issue time together. Changing any of those fields invalidates that signature.”
+**Say** “Our university finalizes the PDF, reads its exact bytes and computes a 256-bit SHA-256 digest. We look up that digest in the selected registry before generating a random certificate ID. The graduate receives the original PDF and that ID. The university signs the ID, hash and issue time together. Changing any of those fields invalidates that signature.”
 
-Point to the digest and generated ID. Each is 32 bytes displayed as 64 hexadecimal digits after 0x. Only the digest depends on the PDF.
+Point to the digest and generated ID. Each is 32 bytes displayed as 64 hexadecimal digits after 0x. Only the digest depends on the PDF. Click **Sign and issue** again with the same file. Show the same ID and unchanged block number. The browser stops before generating a new ID or requesting a signature. The contract also prevents two simultaneous submissions from registering the same digest twice. Revocation keeps that digest reserved in this registry.
 
 ## 2. Signature and smart contract
 
@@ -20,7 +20,7 @@ The four stages are SHA-256 over the PDF, Keccak-256 over the typed record and d
 
 ## 3. Employer and revocation
 
-**Show** verification of the original and modified files under the same ID. Change one ID digit and restore it. Open the verifier link in another tab and verify the original file. Read out the block number. Revoke the ID in the issuer tab and return to the verifier. Watch the result update automatically. Click **Refresh** and compare the verdict with the newest explorer row.
+**Show** the university portal on port 5173. Copy the ID and click **Open verifier portal**. In the new tab on port 5174, paste the ID and check the original and modified files under the same ID. Change one ID digit, check again, then restore it and verify the original file. Read out the block number. Revoke the ID in the issuer tab and return to the verifier. Watch the result update automatically. Click **Refresh** and compare the verdict with the newest explorer row.
 
 **Say** “The employer computes the hash locally. The contract checks whether this ID exists, whether the hash matches and then whether the record is revoked. It returns one of four results. The original can still have the right hash after revocation, but the university has withdrawn its validity. Revocation preserves the record.”
 
