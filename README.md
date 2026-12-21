@@ -92,8 +92,6 @@ Hardhat provides the chain. The compiler script resolves OpenZeppelin from node_
 | Employer | Off-chain | `scripts/verify.js` or the employer view hashes a local PDF and calls verify with the ID and candidate hash. |
 | History | Off-chain observer | `shared/ledger.js` checks successful receipts, transaction inclusion, parent links and historical contract records. For each direct signed call it recovers the issuer from the transaction signature and event fields. |
 
-The explorer scans this registry’s events from genesis through the selected head block. It shows a snapshot of successful direct calls from this project. Unrelated activity can create gaps in displayed block numbers. A parent hash refers to the preceding network block, which may belong to another application. The checks depend on the trusted local RPC and do not independently validate consensus. JSON export preserves public evidence only and cannot restore a stopped blockchain. No transaction is required to verify a document.
-
 ## Source and evidence
 
 - `contracts/CertRegistry.sol` implements issue, verify and revoke.
@@ -101,10 +99,7 @@ The explorer scans this registry’s events from genesis through the selected he
 - `scripts/` contains the compiler, network setup, lab, deployment, verifier and console demo.
 - `index.html`, `app.js` and `style.css` form the local demonstration interface.
 - `test/crypto.test.js` checks hashing and signatures. `test/registry.test.js` exercises the EVM. Negative tests decode the expected Solidity error via static calls. Positive state changes are mined transactions.
-- `DEMO.md` contains a speaking guide and questions. `evidence/` contains recorded output from an actual run. No application or test reads this evidence.
-
-The browser and CLI checks in evidence are separate integration runs on temporary local deployments. The original review covered GitHub revision f3935ed. The evidence here was recorded after the fixes. Run the steps in this guide to reproduce them. The ZIP omits Git history and dependencies. To track a new extracted copy locally, run `git init` and `git status --short` and review the file list. The ignore rules exclude .env variants, generated files, keys and PDFs except the two synthetic fixtures. Never put private material in the project, overwrite the fixtures with real documents, or force-add secrets. No remote is required.
-
+- 
 ### Technical references
 
 [EIP-712 specification](https://eips.ethereum.org/EIPS/eip-712) · [OpenZeppelin cryptography](https://docs.openzeppelin.com/contracts/5.x/api/utils/cryptography) · [ethers hashing](https://docs.ethers.org/v6/api/hashing/) · [Hardhat](https://hardhat.org/docs/)
